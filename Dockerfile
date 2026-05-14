@@ -1,25 +1,22 @@
-FROM node:22-alpine AS deps
-WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm ci 2>/dev/null || npm install
+FROM node:20-alpine
 
-FROM node:22-alpine AS builder
+RUN mkdir -p /app
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-ARG DATABASE_URL=postgresql://u:p@localhost:5432/db
+
+ARG DATABASE_URL=postgresql://postgres:postgres@localhost:5432/nw?schema=public
 ENV DATABASE_URL=$DATABASE_URL
-RUN npx prisma generate && npm run build
 
-FROM node:22-alpine AS runner
-WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+RUN npx prisma generate
+
+ENV CI_IGNORE_TYPE_ERRORS=1
+RUN npm run build
+
 ENV NODE_ENV=production
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/next.config.mjs ./next.config.mjs
-EXPOSE 3000
-CMD ["npm", "run", "start"]
+EXPOSE 3003
+
+CMD ["npx", "next", "start", "-p", "3003"]

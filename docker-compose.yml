@@ -1,0 +1,22 @@
+services:
+  s_nwwebsite:
+    image: nwwebsite
+    container_name: c_nwwebsite
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL}
+      - CRM_PUBLIC_ORIGIN=${CRM_PUBLIC_ORIGIN}
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    networks:
+      - bridge_network
+
+networks:
+  bridge_network:
+    external: true
