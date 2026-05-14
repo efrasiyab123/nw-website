@@ -1,0 +1,68 @@
+// nwcrm ile aynı tablolar — yalnızca web sitesinde kullanılan alanlar.
+// Veritabanı kullanıcısı için mümkünse SELECT-only yetki verin.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Property {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  type         String
+  propertyType String
+  status       String
+
+  bedrooms     Int?
+  bathrooms    Int?
+
+  sqftGross   Float?
+  sqftNet     Float?
+  rooms       String?
+  buildingAge Int?
+  floor       Int?
+  totalFloors Int?
+  heating     String?
+  facade      String?
+
+  country      String?
+  city         String?
+  district     String?
+  neighborhood String?
+  latitude     Float?
+  longitude    Float?
+
+  mainimage String?
+
+  deedStatus String?
+
+  price    Float?
+  currency String @default("USD")
+
+  deletedAt DateTime?
+
+  images   PropertyImage[]
+  features PropertyFeature[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  url        String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model PropertyFeature {
+  id         String   @id @default(cuid())
+  name       String
+  isInternal Boolean  @default(true)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
