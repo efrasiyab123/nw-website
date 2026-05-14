@@ -10,8 +10,9 @@ pipeline {
     NODE_VERSION = '20.19.0'
     NODE_HOME = "${WORKSPACE}/.node"
     PATH = "${WORKSPACE}/.node/bin:${env.PATH}"
+    // Yerel CI Postgres (Jenkins agentta yoksa job/folder ortaminda BUILD_DATABASE_URL ile ezin).
     BUILD_DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:5432/nw_website_ci?schema=public'
-    DEPLOY_DATABASE_URL_FALLBACK = 'postgresql://admin:f1Z2enLE7UH%24%267da@46.224.211.72:5432/nw'
+    // Uretim DATABASE_URL asla repoda tutulmaz. Job veya folder ortaminda DEPLOY_DATABASE_URL tanimlayin.
   }
 
   stages {
@@ -70,7 +71,11 @@ pipeline {
             exit 1
           fi
 
-          DEPLOY_DB="${DEPLOY_DATABASE_URL:-$DEPLOY_DATABASE_URL_FALLBACK}"
+          if [ -z "${DEPLOY_DATABASE_URL:-}" ]; then
+            echo "ERROR: Jenkins job veya folder ortaminda DEPLOY_DATABASE_URL tanimlanmali (uretim DATABASE_URL)."
+            exit 1
+          fi
+          DEPLOY_DB="$DEPLOY_DATABASE_URL"
 
           CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-https://crm.newworldemlak.com.tr}"
 
@@ -96,7 +101,7 @@ EOF
       echo 'nw-website pipeline completed successfully.'
     }
     failure {
-      echo 'nw-website pipeline failed. Check DATABASE_URL, CRM_PUBLIC_ORIGIN, and Docker network bridge_network.'
+      echo 'nw-website pipeline failed. DEPLOY_DATABASE_URL, CRM_PUBLIC_ORIGIN veya Docker bridge_network kontrol edin.'
     }
   }
 }
