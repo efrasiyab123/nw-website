@@ -27,9 +27,17 @@ export default async function HomePage({ searchParams }: Props) {
         <Card className="shadow-sm" style={{ maxWidth: 520 }}>
           <CardBody>
             <CardTitle>Yapılandırma eksik</CardTitle>
-            <CardText>
-              <code>.env.local</code> dosyasına <code>CRM_PUBLIC_ORIGIN</code> ekleyin (CRM’nin dışarıdan erişilen kök
-              adresi, sonunda <code>/</code> olmadan). Örnek: <code>http://localhost:3001</code> veya üretim CRM URL’si.
+            <CardText as="div" className="small">
+              <p className="mb-2">
+                <code>CRM_PUBLIC_ORIGIN</code> tanımlı değil (CRM’nin dışarıdan erişilen kök adresi, sonunda{' '}
+                <code>/</code> olmadan).
+              </p>
+              <p className="mb-0">
+                <strong>Nerede:</strong> proje kökünde <code>.env</code> veya <code>.env.local</code>, Docker / Jenkins
+                ortam değişkeni, ya da tarayıcıda da kullanılacaksa <code>NEXT_PUBLIC_CRM_PUBLIC_ORIGIN</code>. Örnek:{' '}
+                <code>http://localhost:3001</code> veya üretim CRM adresiniz. Yerelde hızlı kurulum:{' '}
+                <code>npm run sync:env</code>.
+              </p>
             </CardText>
           </CardBody>
         </Card>

@@ -10,7 +10,8 @@ services:
     environment:
       - NODE_ENV=production
       - DATABASE_URL=${DATABASE_URL}
-      - CRM_PUBLIC_ORIGIN=${CRM_PUBLIC_ORIGIN}
+      # Üretimde Jenkins/.env ile ezin; boşsa örnek üretim kökü (crm.newworldemlak.com.tr).
+      - CRM_PUBLIC_ORIGIN=${CRM_PUBLIC_ORIGIN:-https://crm.newworldemlak.com.tr}
     restart: unless-stopped
     ports:
       - "3003:3003"

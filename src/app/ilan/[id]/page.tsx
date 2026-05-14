@@ -50,8 +50,9 @@ export default async function ListingDetailPage({ params }: Props) {
   if (!crmOrigin) {
     return (
       <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light p-4">
-        <p className="text-muted">
-          <code>CRM_PUBLIC_ORIGIN</code> tanımlı değil; görseller yüklenemez.
+        <p className="text-muted small mb-0">
+          <code>CRM_PUBLIC_ORIGIN</code> (veya <code>NEXT_PUBLIC_CRM_PUBLIC_ORIGIN</code>) tanımlı değil; görseller
+          yüklenemez. <code>.env</code> / <code>.env.local</code> veya sunucu ortamında kök CRM adresini ayarlayın.
         </p>
       </div>
     )

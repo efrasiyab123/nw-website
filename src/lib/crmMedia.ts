@@ -24,8 +24,15 @@ export function resolveGalleryAbsoluteUrls(
   return out
 }
 
+function rawCrmOriginEnv(): string | undefined {
+  // Köşeli parantez: bazı Next sürümlerinde istemci paketine gömülü sabitlemeyi azaltır; sunucuda runtime .env okunur.
+  const a = process.env['CRM_PUBLIC_ORIGIN']
+  const b = process.env['NEXT_PUBLIC_CRM_PUBLIC_ORIGIN']
+  return (a ?? b)?.trim() || undefined
+}
+
 export function getCrmPublicOriginOrNull(): string | null {
-  const raw = process.env.CRM_PUBLIC_ORIGIN?.trim()
+  const raw = rawCrmOriginEnv()
   if (!raw) return null
   return raw.replace(/\/$/, '')
 }

@@ -72,14 +72,14 @@ pipeline {
 
           DEPLOY_DB="${DEPLOY_DATABASE_URL:-$DEPLOY_DATABASE_URL_FALLBACK}"
 
+          CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-https://crm.newworldemlak.com.tr}"
+
           cat > .env <<EOF
 DATABASE_URL="$DEPLOY_DB"
-CRM_PUBLIC_ORIGIN="${CRM_PUBLIC_ORIGIN:-}"
+CRM_PUBLIC_ORIGIN="$CRM_ORIGIN"
 EOF
 
-          if [ -z "$CRM_PUBLIC_ORIGIN" ]; then
-            echo "WARNING: CRM_PUBLIC_ORIGIN bos; medya URL leri calismayabilir. Jenkins job ortaminda tanimlayin."
-          fi
+          echo "CRM_PUBLIC_ORIGIN (deploy)=$CRM_ORIGIN"
 
           # Veritabani semasi nwcrm tarafindan yonetilir; burada db push yok (nw-form ile ayni compose akisi).
           docker compose down || true
