@@ -43,6 +43,8 @@ model Property {
   price    Float?
   currency String @default("USD")
 
+  publishOnWebsite Boolean @default(true)
+
   deletedAt DateTime?
 
   images   PropertyImage[]

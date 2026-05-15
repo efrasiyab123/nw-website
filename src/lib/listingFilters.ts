@@ -2,6 +2,13 @@ import type { Prisma } from '@prisma/client'
 
 const HIDDEN = ['Deleted', 'Archived', 'Sold'] as const
 
+/** CRM'de yayınlanan ve web'de gösterilebilir ilanlar (agentComment dahil edilmez). */
+export const publicListingBaseWhere = {
+  deletedAt: null,
+  status: { notIn: [...HIDDEN] },
+  publishOnWebsite: true,
+} satisfies Prisma.PropertyWhereInput
+
 export type ParsedListingFilters = {
   kind: '' | 'sale' | 'rent'
   city: string
@@ -80,7 +87,7 @@ export function countActiveFilters(f: ParsedListingFilters): number {
 }
 
 export function buildPublicListingWhere(f: ParsedListingFilters): Prisma.PropertyWhereInput {
-  const parts: Prisma.PropertyWhereInput[] = [{ deletedAt: null }, { status: { notIn: [...HIDDEN] } }]
+  const parts: Prisma.PropertyWhereInput[] = [{ ...publicListingBaseWhere }]
 
   if (f.kind === 'sale') {
     parts.push({

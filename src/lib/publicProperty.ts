@@ -1,7 +1,7 @@
 import { getPrisma } from '@/lib/db'
 import type { Prisma } from '@prisma/client'
 import type { ParsedListingFilters } from '@/lib/listingFilters'
-import { buildPublicListingWhere } from '@/lib/listingFilters'
+import { buildPublicListingWhere, publicListingBaseWhere } from '@/lib/listingFilters'
 
 export const publicPropertyDetailSelect = {
   id: true,
@@ -45,16 +45,13 @@ export const publicPropertyDetailSelect = {
 
 export type PublicPropertyDetail = Prisma.PropertyGetPayload<{ select: typeof publicPropertyDetailSelect }>
 
-const HIDDEN_STATUSES = ['Deleted', 'Archived', 'Sold'] as const
-
 export async function getPublicPropertyById(id: string): Promise<PublicPropertyDetail | null> {
   if (!id || id.length > 64) return null
 
   return getPrisma().property.findFirst({
     where: {
       id,
-      deletedAt: null,
-      status: { notIn: [...HIDDEN_STATUSES] },
+      ...publicListingBaseWhere,
     },
     select: publicPropertyDetailSelect,
   })
@@ -77,10 +74,7 @@ const listSelect = {
 
 export type PublicListingCard = Prisma.PropertyGetPayload<{ select: typeof listSelect }>
 
-const baseListWhere: Prisma.PropertyWhereInput = {
-  deletedAt: null,
-  status: { notIn: [...HIDDEN_STATUSES] },
-}
+const baseListWhere: Prisma.PropertyWhereInput = publicListingBaseWhere
 
 export type ListingFilterOptions = {
   cities: string[]
