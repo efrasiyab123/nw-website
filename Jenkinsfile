@@ -58,7 +58,7 @@ pipeline {
 
     stage('Deploy') {
       steps {
-        sh '''
+        sh '''#!/usr/bin/env bash
           set -e
 
           if ! command -v docker >/dev/null 2>&1; then
@@ -72,33 +72,37 @@ pipeline {
           fi
 
           read_env_var() {
-            key="$1"
-            file="$2"
+            local key="$1"
+            local file="$2"
+            local line val
             [ -f "$file" ] || return 1
             line=$(grep -E "^${key}=" "$file" | tail -1) || return 1
             val=${line#*=}
-            val=${val%$'\r'}
-            val=$(printf '%s' "$val" | sed -e 's/^["'\'' ]*//' -e 's/["'\'' ]*$//')
+            val=$(printf '%s' "$val" | tr -d '\r' | sed -e 's/^["'\'' ]*//' -e 's/["'\'' ]*$//')
             [ -n "$val" ] || return 1
             printf '%s' "$val"
           }
 
+          DEPLOY_DB=""
           ENV_SOURCE=""
           if [ -n "${DEPLOY_DATABASE_URL:-}" ]; then
             DEPLOY_DB="$DEPLOY_DATABASE_URL"
             ENV_SOURCE="DEPLOY_DATABASE_URL (Jenkins env)"
-          elif [ -n "${DEPLOY_ENV_FILE:-}" ] && DEPLOY_DB=$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE"); then
-            ENV_SOURCE="DATABASE_URL ($DEPLOY_ENV_FILE)"
-          else
+          elif [ -n "${DEPLOY_ENV_FILE:-}" ]; then
+            if DEPLOY_DB=$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE"); then
+              ENV_SOURCE="DATABASE_URL ($DEPLOY_ENV_FILE)"
+            fi
+          fi
+
+          if [ -z "$DEPLOY_DB" ]; then
             for CANDIDATE in \
               /opt/nw-website/.env \
               /etc/nw-website/.env \
-              /var/jenkins_home/workspace/Nw-crm/.env \
               /var/jenkins_home/workspace/nwcrm/.env \
-              ../Nw-crm/.env \
+              /var/jenkins_home/workspace/Nw-crm/.env \
               .env
             do
-              if DEPLOY_DB=$(read_env_var DATABASE_URL "$CANDIDATE"); then
+              if [ -f "$CANDIDATE" ] && DEPLOY_DB=$(read_env_var DATABASE_URL "$CANDIDATE"); then
                 ENV_SOURCE="DATABASE_URL ($CANDIDATE)"
                 echo "Deploy DB dosyadan okundu: $CANDIDATE"
                 break
@@ -106,7 +110,7 @@ pipeline {
             done
           fi
 
-          if [ -z "${DEPLOY_DB:-}" ]; then
+          if [ -z "$DEPLOY_DB" ]; then
             echo "ERROR: Uretim veritabani baglantisi bulunamadi."
             echo "Sunucuda bir kez olusturun (nwcrm .env ile ayni DATABASE_URL):"
             echo "  sudo mkdir -p /opt/nw-website"
@@ -119,10 +123,13 @@ pipeline {
 
           CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-}"
           if [ -z "$CRM_ORIGIN" ] && [ -n "${DEPLOY_ENV_FILE:-}" ]; then
-            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN "$DEPLOY_ENV_FILE" || true)
+            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN "$DEPLOY_ENV_FILE" 2>/dev/null || true)
           fi
-          if [ -z "$CRM_ORIGIN" ]; then
-            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN .env || true)
+          if [ -z "$CRM_ORIGIN" ] && [ -f /opt/nw-website/.env ]; then
+            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN /opt/nw-website/.env 2>/dev/null || true)
+          fi
+          if [ -z "$CRM_ORIGIN" ] && [ -f .env ]; then
+            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN .env 2>/dev/null || true)
           fi
           CRM_ORIGIN="${CRM_ORIGIN:-https://crm.newworldemlak.com.tr}"
 
