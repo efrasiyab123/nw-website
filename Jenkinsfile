@@ -89,15 +89,30 @@ pipeline {
             ENV_SOURCE="DEPLOY_DATABASE_URL (Jenkins env)"
           elif [ -n "${DEPLOY_ENV_FILE:-}" ] && DEPLOY_DB=$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE"); then
             ENV_SOURCE="DATABASE_URL ($DEPLOY_ENV_FILE)"
-          elif DEPLOY_DB=$(read_env_var DATABASE_URL .env); then
-            ENV_SOURCE="DATABASE_URL (workspace .env — oncelikli olarak DEPLOY_DATABASE_URL kullanin)"
-            echo "WARN: DEPLOY_DATABASE_URL yok; workspace .env icindeki DATABASE_URL kullaniliyor."
           else
+            for CANDIDATE in \
+              /opt/nw-website/.env \
+              /etc/nw-website/.env \
+              /var/jenkins_home/workspace/Nw-crm/.env \
+              /var/jenkins_home/workspace/nwcrm/.env \
+              ../Nw-crm/.env \
+              .env
+            do
+              if DEPLOY_DB=$(read_env_var DATABASE_URL "$CANDIDATE"); then
+                ENV_SOURCE="DATABASE_URL ($CANDIDATE)"
+                echo "Deploy DB dosyadan okundu: $CANDIDATE"
+                break
+              fi
+            done
+          fi
+
+          if [ -z "${DEPLOY_DB:-}" ]; then
             echo "ERROR: Uretim veritabani baglantisi bulunamadi."
-            echo "Jenkins job/folder -> Environment variables:"
-            echo "  DEPLOY_DATABASE_URL = postgresql://USER:PASS@HOST:5432/nw?schema=public"
-            echo "Alternatif: workspace .env icinde DATABASE_URL veya DEPLOY_ENV_FILE=/path/to/.env"
-            echo "Opsiyonel: CRM_PUBLIC_ORIGIN = https://crm.newworldemlak.com.tr"
+            echo "Sunucuda bir kez olusturun (nwcrm .env ile ayni DATABASE_URL):"
+            echo "  sudo mkdir -p /opt/nw-website"
+            echo "  sudo cp /path/to/nwcrm/.env /opt/nw-website/.env"
+            echo "  sudo chown jenkins:jenkins /opt/nw-website/.env   # veya jenkins kullaniciniz"
+            echo "Alternatif: Jenkins DEPLOY_DATABASE_URL veya DEPLOY_ENV_FILE=/path/to/.env"
             exit 1
           fi
           echo "Deploy DB kaynagi: $ENV_SOURCE"
