@@ -72,7 +72,11 @@ pipeline {
           fi
 
           if [ -z "${DEPLOY_DATABASE_URL:-}" ]; then
-            echo "ERROR: Jenkins job veya folder ortaminda DEPLOY_DATABASE_URL tanimlanmali (uretim DATABASE_URL)."
+            echo "ERROR: DEPLOY_DATABASE_URL tanimli degil."
+            echo "Jenkins: Job veya ust folder -> Configure -> Environment variables (veya Pipeline properties)."
+            echo "Ornek: DEPLOY_DATABASE_URL = postgresql://USER:PASS@HOST:5432/nw?schema=public"
+            echo "Opsiyonel: CRM_PUBLIC_ORIGIN = https://crm.newworldemlak.com.tr"
+            echo "SCM branch: main (veya master; main ile senkron tutun)."
             exit 1
           fi
           DEPLOY_DB="$DEPLOY_DATABASE_URL"
