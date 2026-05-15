@@ -71,17 +71,45 @@ pipeline {
             exit 1
           fi
 
-          if [ -z "${DEPLOY_DATABASE_URL:-}" ]; then
-            echo "ERROR: DEPLOY_DATABASE_URL tanimli degil."
-            echo "Jenkins: Job veya ust folder -> Configure -> Environment variables (veya Pipeline properties)."
-            echo "Ornek: DEPLOY_DATABASE_URL = postgresql://USER:PASS@HOST:5432/nw?schema=public"
+          read_env_var() {
+            key="$1"
+            file="$2"
+            [ -f "$file" ] || return 1
+            line=$(grep -E "^${key}=" "$file" | tail -1) || return 1
+            val=${line#*=}
+            val=${val%$'\r'}
+            val=$(printf '%s' "$val" | sed -e 's/^["'\'' ]*//' -e 's/["'\'' ]*$//')
+            [ -n "$val" ] || return 1
+            printf '%s' "$val"
+          }
+
+          ENV_SOURCE=""
+          if [ -n "${DEPLOY_DATABASE_URL:-}" ]; then
+            DEPLOY_DB="$DEPLOY_DATABASE_URL"
+            ENV_SOURCE="DEPLOY_DATABASE_URL (Jenkins env)"
+          elif [ -n "${DEPLOY_ENV_FILE:-}" ] && DEPLOY_DB=$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE"); then
+            ENV_SOURCE="DATABASE_URL ($DEPLOY_ENV_FILE)"
+          elif DEPLOY_DB=$(read_env_var DATABASE_URL .env); then
+            ENV_SOURCE="DATABASE_URL (workspace .env — oncelikli olarak DEPLOY_DATABASE_URL kullanin)"
+            echo "WARN: DEPLOY_DATABASE_URL yok; workspace .env icindeki DATABASE_URL kullaniliyor."
+          else
+            echo "ERROR: Uretim veritabani baglantisi bulunamadi."
+            echo "Jenkins job/folder -> Environment variables:"
+            echo "  DEPLOY_DATABASE_URL = postgresql://USER:PASS@HOST:5432/nw?schema=public"
+            echo "Alternatif: workspace .env icinde DATABASE_URL veya DEPLOY_ENV_FILE=/path/to/.env"
             echo "Opsiyonel: CRM_PUBLIC_ORIGIN = https://crm.newworldemlak.com.tr"
-            echo "SCM branch: main (veya master; main ile senkron tutun)."
             exit 1
           fi
-          DEPLOY_DB="$DEPLOY_DATABASE_URL"
+          echo "Deploy DB kaynagi: $ENV_SOURCE"
 
-          CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-https://crm.newworldemlak.com.tr}"
+          CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-}"
+          if [ -z "$CRM_ORIGIN" ] && [ -n "${DEPLOY_ENV_FILE:-}" ]; then
+            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN "$DEPLOY_ENV_FILE" || true)
+          fi
+          if [ -z "$CRM_ORIGIN" ]; then
+            CRM_ORIGIN=$(read_env_var CRM_PUBLIC_ORIGIN .env || true)
+          fi
+          CRM_ORIGIN="${CRM_ORIGIN:-https://crm.newworldemlak.com.tr}"
 
           cat > .env <<EOF
 DATABASE_URL="$DEPLOY_DB"
