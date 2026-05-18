@@ -14,9 +14,10 @@ function formatArea(m2: number | null | undefined): string | null {
 type Props = {
   property: PublicPropertyDetail
   imageUrls: string[]
+  promoVideoUrl?: string | null
 }
 
-export default function ListingDetailView({ property, imageUrls }: Props) {
+export default function ListingDetailView({ property, imageUrls, promoVideoUrl }: Props) {
   const locationParts = [property.neighborhood, property.district, property.city, property.country].filter(Boolean)
   const locationLabel = locationParts.length ? locationParts.join(', ') : 'Konum bilgisi yakında'
 
@@ -76,7 +77,7 @@ export default function ListingDetailView({ property, imageUrls }: Props) {
 
         <Row className="g-4">
           <Col lg={7}>
-            <ListingGallery imageUrls={imageUrls} title={property.title} />
+            <ListingGallery imageUrls={imageUrls} promoVideoUrl={promoVideoUrl} title={property.title} />
             {property.description ? (
               <Card className="mt-4 border-0 shadow-sm rounded-4">
                 <CardBody className="p-3 p-md-4">

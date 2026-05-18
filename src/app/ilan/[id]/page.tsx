@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { Card, CardBody, CardText, CardTitle } from 'react-bootstrap'
-import { getCrmPublicOriginOrNull, resolveGalleryAbsoluteUrls } from '@/lib/crmMedia'
+import { getCrmPublicOriginOrNull, resolveGalleryAbsoluteUrls, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
 import { getPublicPropertyById } from '@/lib/publicProperty'
 import ListingDetailView from './components/ListingDetailView'
 
@@ -60,6 +60,7 @@ export default async function ListingDetailPage({ params }: Props) {
 
   const imageRefs = [property.mainimage, ...property.images.map((img) => img.url)]
   const imageUrls = resolveGalleryAbsoluteUrls(crmOrigin, imageRefs)
+  const promoVideoUrl = toCrmAbsoluteMediaUrl(crmOrigin, property.promoVideo)
 
-  return <ListingDetailView property={property} imageUrls={imageUrls} />
+  return <ListingDetailView property={property} imageUrls={imageUrls} promoVideoUrl={promoVideoUrl} />
 }

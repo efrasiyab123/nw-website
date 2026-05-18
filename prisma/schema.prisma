@@ -36,7 +36,8 @@ model Property {
   latitude     Float?
   longitude    Float?
 
-  mainimage String?
+  mainimage  String?
+  promoVideo String?
 
   deedStatus String?
 

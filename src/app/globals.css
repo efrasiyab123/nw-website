@@ -111,6 +111,14 @@ img.object-fit-cover {
   touch-action: manipulation;
 }
 
+.nw-gallery-video-wrap .nw-gallery-video {
+  max-height: min(52vh, 420px);
+  min-height: 200px;
+  object-fit: contain;
+  display: block;
+  background: #0f172a;
+}
+
 .nw-gallery-carousel .carousel-control-prev,
 .nw-gallery-carousel .carousel-control-next {
   width: 10%;

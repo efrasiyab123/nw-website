@@ -27,6 +27,7 @@ export const publicPropertyDetailSelect = {
   latitude: true,
   longitude: true,
   mainimage: true,
+  promoVideo: true,
   deedStatus: true,
   price: true,
   currency: true,
