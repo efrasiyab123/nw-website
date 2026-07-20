@@ -78,44 +78,21 @@ export type PublicListingCard = Prisma.PropertyGetPayload<{ select: typeof listS
 const baseListWhere: Prisma.PropertyWhereInput = publicListingBaseWhere
 
 export type ListingFilterOptions = {
-  cities: string[]
-  districts: string[]
   propertyTypes: string[]
 }
 
-/** Filtre formu için benzersiz şehir / ilçe / yapı tipi listeleri */
-export async function getListingFilterOptions(cityForDistricts?: string): Promise<ListingFilterOptions> {
-  const [cityRows, districtRows, ptRows] = await Promise.all([
-    getPrisma().property.findMany({
-      where: { ...baseListWhere },
-      select: { city: true },
-      distinct: ['city'],
-      orderBy: { city: 'asc' },
-    }),
-    getPrisma().property.findMany({
-      where: {
-        ...baseListWhere,
-        ...(cityForDistricts
-          ? { city: { equals: cityForDistricts, mode: 'insensitive' } }
-          : {}),
-      },
-      select: { district: true },
-      distinct: ['district'],
-      orderBy: { district: 'asc' },
-    }),
-    getPrisma().property.findMany({
-      where: { ...baseListWhere },
-      select: { propertyType: true },
-      distinct: ['propertyType'],
-      orderBy: { propertyType: 'asc' },
-    }),
-  ])
+/** Filtre formu için benzersiz yapı tipi listesi */
+export async function getListingFilterOptions(): Promise<ListingFilterOptions> {
+  const ptRows = await getPrisma().property.findMany({
+    where: { ...baseListWhere },
+    select: { propertyType: true },
+    distinct: ['propertyType'],
+    orderBy: { propertyType: 'asc' },
+  })
 
-  const cities = cityRows.map((r) => r.city).filter((c): c is string => Boolean(c?.trim()))
-  const districts = districtRows.map((r) => r.district).filter((d): d is string => Boolean(d?.trim()))
   const propertyTypes = ptRows.map((r) => r.propertyType).filter((t): t is string => Boolean(t?.trim()))
 
-  return { cities, districts, propertyTypes }
+  return { propertyTypes }
 }
 
 export async function listPublicPropertiesPage(
@@ -150,4 +127,57 @@ export async function listPublicPropertiesPage(
   })
 
   return { items, total, page: clampedPage, pageSize, totalPages }
+}
+
+export async function listPublicPropertySitemapEntries(): Promise<{ id: string; updatedAt: Date }[]> {
+  return getPrisma().property.findMany({
+    where: publicListingBaseWhere,
+    select: { id: true, updatedAt: true },
+    orderBy: { updatedAt: 'desc' },
+  })
+}
+
+/** Detay sayfası — aynı bölge / tip benzer ilanlar */
+export async function listSimilarProperties(
+  excludeId: string,
+  property: Pick<PublicPropertyDetail, 'type' | 'propertyType' | 'city' | 'district'>,
+  limit = 3,
+): Promise<PublicListingCard[]> {
+  const tiers: Prisma.PropertyWhereInput[] = []
+  if (property.district?.trim()) {
+    tiers.push({ district: { equals: property.district.trim(), mode: 'insensitive' } })
+  }
+  if (property.city?.trim()) {
+    tiers.push({ city: { equals: property.city.trim(), mode: 'insensitive' } })
+  }
+  if (property.propertyType?.trim()) {
+    tiers.push({ propertyType: { equals: property.propertyType.trim(), mode: 'insensitive' } })
+  }
+  tiers.push({ type: { equals: property.type, mode: 'insensitive' } })
+  tiers.push({})
+
+  const picked: PublicListingCard[] = []
+  const seen = new Set<string>([excludeId])
+
+  for (const tier of tiers) {
+    if (picked.length >= limit) break
+    const rows = await getPrisma().property.findMany({
+      where: {
+        ...publicListingBaseWhere,
+        id: { notIn: [...seen] },
+        ...tier,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit - picked.length,
+      select: listSelect,
+    })
+    for (const row of rows) {
+      if (seen.has(row.id)) continue
+      seen.add(row.id)
+      picked.push(row)
+      if (picked.length >= limit) break
+    }
+  }
+
+  return picked
 }

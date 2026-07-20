@@ -1,8 +1,12 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { Card, CardBody, CardText, CardTitle } from 'react-bootstrap'
+import JsonLd from '@/components/seo/JsonLd'
 import { getCrmPublicOriginOrNull, resolveGalleryAbsoluteUrls, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
-import { getPublicPropertyById } from '@/lib/publicProperty'
+import { breadcrumbJsonLd } from '@/lib/jsonLd'
+import { formatListingKindLabel } from '@/lib/listingLabels'
+import { getPublicPropertyById, listSimilarProperties } from '@/lib/publicProperty'
+import { absoluteUrl, createPageMetadata } from '@/lib/seo'
 import ListingDetailView from './components/ListingDetailView'
 
 export const dynamic = 'force-dynamic'
@@ -13,14 +17,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const { id } = await params
     const property = await getPublicPropertyById(id)
-    if (!property) return { title: 'İlan bulunamadı' }
-    const loc = [property.district, property.city].filter(Boolean).join(', ')
-    return {
-      title: property.title,
-      description: property.description?.slice(0, 160) || `${property.title} — ${loc}`,
+    if (!property) {
+      return createPageMetadata({
+        title: 'İlan bulunamadı',
+        description: 'Aradığınız ilan bulunamadı veya yayından kaldırılmış olabilir.',
+        path: `/ilan/${id}`,
+        noIndex: true,
+      })
     }
+    const loc = [property.district, property.city].filter(Boolean).join(', ')
+    const kind = formatListingKindLabel(property.type)
+    const crmOrigin = getCrmPublicOriginOrNull()
+    const image = crmOrigin ? toCrmAbsoluteMediaUrl(crmOrigin, property.mainimage) : undefined
+    const description =
+      property.description?.slice(0, 155) ||
+      `${kind} — ${property.title}${loc ? `, ${loc}` : ''}. Fiyat bilgisi için New World Emlak ile iletişime geçin.`
+
+    return createPageMetadata({
+      title: property.title,
+      description,
+      path: `/ilan/${id}`,
+      keywords: [kind, property.propertyType, loc, 'Konya emlak', property.title].filter(Boolean),
+      image: image ?? undefined,
+    })
   } catch {
-    return { title: 'İlan' }
+    return createPageMetadata({ title: 'İlan', description: 'Gayrimenkul ilan detayı', path: '/ilan' })
   }
 }
 
@@ -61,6 +82,55 @@ export default async function ListingDetailPage({ params }: Props) {
   const imageRefs = [property.mainimage, ...property.images.map((img) => img.url)]
   const imageUrls = resolveGalleryAbsoluteUrls(crmOrigin, imageRefs)
   const promoVideoUrl = toCrmAbsoluteMediaUrl(crmOrigin, property.promoVideo)
+  const loc = [property.district, property.city].filter(Boolean).join(', ')
 
-  return <ListingDetailView property={property} imageUrls={imageUrls} promoVideoUrl={promoVideoUrl} />
+  const [similarListings] = await Promise.all([
+    listSimilarProperties(property.id, {
+      type: property.type,
+      propertyType: property.propertyType,
+      city: property.city,
+      district: property.district,
+    }),
+  ])
+
+  const imageUrlFor = (mainimage: string | null) => toCrmAbsoluteMediaUrl(crmOrigin, mainimage)
+
+  const listingJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'RealEstateListing',
+    name: property.title,
+    description: property.description || property.title,
+    url: absoluteUrl(`/ilan/${property.id}`),
+    datePosted: property.createdAt.toISOString(),
+    image: imageUrls[0] ? [imageUrls[0]] : undefined,
+    address: loc
+      ? {
+          '@type': 'PostalAddress',
+          addressLocality: property.district || property.city || 'Konya',
+          addressRegion: property.city || 'Konya',
+          addressCountry: 'TR',
+        }
+      : undefined,
+  }
+
+  return (
+    <>
+      <JsonLd
+        data={[
+          listingJsonLd,
+          breadcrumbJsonLd([
+            { name: 'İlanlar', path: '/' },
+            { name: property.title, path: `/ilan/${property.id}` },
+          ]),
+        ]}
+      />
+      <ListingDetailView
+        property={property}
+        imageUrls={imageUrls}
+        promoVideoUrl={promoVideoUrl}
+        similarListings={similarListings}
+        imageUrlFor={imageUrlFor}
+      />
+    </>
+  )
 }

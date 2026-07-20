@@ -1,19 +1,26 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Badge, Card, CardBody, CardText, CardTitle, Col, Row } from 'react-bootstrap'
-import { formatListingPrice } from '@/lib/formatMoney'
+import { Card, CardBody, CardText, CardTitle, Col, Row } from 'react-bootstrap'
+import ActiveFilterChips from '@/components/listings/ActiveFilterChips'
+import ListingCard from '@/components/listings/ListingCard'
+import ListingsFiltersToolbar from '@/components/listings/ListingsFiltersToolbar'
 import { toCrmAbsoluteMediaUrl, getCrmPublicOriginOrNull } from '@/lib/crmMedia'
 import { countActiveFilters, parseListingFilters } from '@/lib/listingFilters'
 import { getListingFilterOptions, listPublicPropertiesPage } from '@/lib/publicProperty'
 import ListingsPagination from '@/components/ListingsPagination'
-import ListingsFiltersToolbar from '@/components/listings/ListingsFiltersToolbar'
+import { contactPhoneDisplay, contactPhoneTel } from '@/lib/site'
+
+import { createPageMetadata } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Tüm ilanlar',
-  description: 'Satılık ve kiralık güncel ilan listesi — New World Emlak',
-}
+export const metadata = createPageMetadata({
+  title: 'Satılık & kiralık ilanlar',
+  description:
+    'Konya ve Karatay bölgesinde güncel satılık ve kiralık gayrimenkul ilanları. New World Emlak portföyünü inceleyin, fiyat için hemen arayın.',
+  path: '/',
+  keywords: ['Konya ilanlar', 'satılık daire Konya', 'kiralık daire Konya', 'New World Emlak ilanlar'],
+})
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -79,99 +86,100 @@ export default async function HomePage({ searchParams }: Props) {
   }
 
   const filterOptions = await getListingFilterOptions()
-  const districtsForUi = filters.city
-    ? (await getListingFilterOptions(filters.city)).districts
-    : filterOptions.districts
   const activeCount = countActiveFilters(filters)
-
   const { items: properties, total, page, totalPages } = data
 
   return (
-    <div className="nw-page min-vh-100 py-3 py-md-5">
-      <div className="container nw-container px-3 px-sm-4">
-        <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3 mb-md-4">
-          <div>
-            <h1 className="h3 fw-bold nw-title mb-2">Tüm ilanlar</h1>
-            <p className="text-secondary mb-0 small nw-lead-muted">
-              Güncel portföy · <strong>{total.toLocaleString('tr-TR')}</strong> ilan
-              {activeCount > 0 ? (
-                <>
-                  {' '}
-                  · <span className="text-primary">{activeCount} filtre aktif</span>
-                </>
-              ) : null}
-            </p>
-          </div>
-          <div className="d-none d-md-flex flex-column align-items-end gap-1">
-            <span className="small text-secondary">Sayfa başına {data.pageSize}</span>
-            <Link href="/" className="small fw-medium nw-link-muted">
-              Tümünü göster
-            </Link>
+    <>
+      <section className="nw-hero">
+        <div className="container nw-container px-3 px-sm-4 py-4 py-md-5">
+          <div className="row align-items-end g-3">
+            <div className="col-lg-8">
+              <p className="nw-hero-kicker mb-2">Güncel portföy</p>
+              <h1 className="nw-hero-title mb-2">Hayalinizdeki gayrimenkulü keşfedin</h1>
+              <p className="nw-hero-lead mb-0">
+                <strong>{total.toLocaleString('tr-TR')}</strong> aktif ilan · Fiyat bilgisi için{' '}
+                <a href={`tel:${contactPhoneTel}`} className="nw-hero-phone">
+                  {contactPhoneDisplay}
+                </a>
+              </p>
+            </div>
+            <div className="col-lg-4 d-grid d-lg-none">
+              <a href={`tel:${contactPhoneTel}`} className="btn btn-light rounded-pill fw-semibold shadow-sm">
+                Fiyat sorun — {contactPhoneDisplay}
+              </a>
+            </div>
+            <div className="col-lg-4 d-none d-lg-block text-lg-end">
+              <a href={`tel:${contactPhoneTel}`} className="btn btn-light rounded-pill px-4 fw-semibold shadow-sm">
+                Fiyat sorun — hemen ara
+              </a>
+            </div>
           </div>
         </div>
+      </section>
 
-        <Row className="g-4">
-          <Col lg={4} xl={3}>
-            <ListingsFiltersToolbar
-              options={filterOptions}
-              filters={filters}
-              districtOptions={districtsForUi}
-              activeFilterCount={activeCount}
-            />
-          </Col>
-          <Col lg={8} xl={9}>
-            <Row className="g-3 g-md-4">
-              {properties.map((p) => {
-                const img = toCrmAbsoluteMediaUrl(crmOrigin, p.mainimage)
-                return (
-                  <Col key={p.id} xs={12} sm={6} xl={4}>
-                    <Link href={`/ilan/${p.id}`} className="text-decoration-none text-reset d-block h-100">
-                      <Card className="h-100 border-0 shadow-sm nw-listing-card overflow-hidden">
-                        <div className="ratio ratio-4x3 bg-light">
-                          {img ? (
-                            <img src={img} alt="" className="object-fit-cover" loading="lazy" />
-                          ) : (
-                            <div className="d-flex align-items-center justify-content-center text-secondary small">
-                              Görsel yok
-                            </div>
-                          )}
-                        </div>
-                        <CardBody className="d-flex flex-column p-3 p-md-3">
-                          <div className="d-flex flex-wrap gap-1 mb-2">
-                            <Badge bg="primary" className="fw-normal rounded-pill">
-                              {p.type}
-                            </Badge>
-                            <Badge bg="secondary" className="fw-normal rounded-pill">
-                              {p.propertyType}
-                            </Badge>
-                          </div>
-                          <CardTitle className="h6 text-dark text-truncate mb-2">{p.title}</CardTitle>
-                          <CardText className="small text-secondary mb-2 mt-auto">
-                            {[p.district, p.city].filter(Boolean).join(', ') || 'Konum'}
-                          </CardText>
-                          <div className="fw-bold text-primary fs-6">{formatListingPrice(p.price)}</div>
-                        </CardBody>
-                      </Card>
-                    </Link>
-                  </Col>
-                )
-              })}
-            </Row>
-
-            {properties.length === 0 ? (
-              <div className="text-center py-5 px-3 rounded-3 bg-white shadow-sm mt-2">
-                <p className="text-secondary mb-2 fw-medium">Sonuç bulunamadı</p>
-                <p className="small text-muted mb-3">Filtreleri gevşetmeyi veya sıfırlamayı deneyin.</p>
-                <Link href="/" className="btn btn-primary rounded-pill px-4">
-                  Tüm ilanlar
-                </Link>
+      <div className="nw-page nw-page--listings pb-4 pb-md-5">
+        <div className="container nw-container px-3 px-sm-4">
+          <div className="nw-listings-layout">
+            <Row className="g-3 g-lg-4">
+            <Col lg={4} xl={3}>
+              <ListingsFiltersToolbar options={filterOptions} filters={filters} activeFilterCount={activeCount} />
+            </Col>
+            <Col lg={8} xl={9}>
+              <div className="d-lg-none mb-2">
+                <p className="small text-secondary mb-0">
+                  <strong className="text-dark">{total.toLocaleString('tr-TR')}</strong> ilan
+                  {activeCount > 0 ? (
+                    <>
+                      {' '}
+                      · <span className="text-primary">{activeCount} filtre</span>
+                    </>
+                  ) : null}
+                </p>
               </div>
-            ) : null}
+              <div className="d-none d-lg-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <p className="small text-secondary mb-0">
+                  <strong className="text-dark">{total.toLocaleString('tr-TR')}</strong> ilan listeleniyor
+                  {activeCount > 0 ? (
+                    <>
+                      {' '}
+                      · <span className="text-primary">{activeCount} filtre aktif</span>
+                    </>
+                  ) : null}
+                </p>
+                {activeCount > 0 ? (
+                  <Link href="/" className="small fw-medium nw-link-muted">
+                    Filtreleri temizle
+                  </Link>
+                ) : null}
+              </div>
 
-            <ListingsPagination page={page} totalPages={totalPages} filters={filters} />
-          </Col>
-        </Row>
+              <ActiveFilterChips filters={filters} />
+
+              <Row className="g-3 g-md-4">
+                {properties.map((p) => (
+                  <Col key={p.id} xs={12} sm={6} xl={6} xxl={4}>
+                    <ListingCard property={p} imageUrl={toCrmAbsoluteMediaUrl(crmOrigin, p.mainimage)} />
+                  </Col>
+                ))}
+              </Row>
+
+              {properties.length === 0 ? (
+                <div className="text-center py-5 px-3 nw-empty-state mt-2">
+                  <p className="text-secondary mb-2 fw-semibold fs-5">Sonuç bulunamadı</p>
+                  <p className="small text-muted mb-4">Filtreleri gevşetmeyi veya sıfırlamayı deneyin.</p>
+                  <Link href="/" className="btn btn-primary rounded-pill px-4">
+                    Tüm ilanları göster
+                  </Link>
+                </div>
+              ) : null}
+
+              <ListingsPagination page={page} totalPages={totalPages} filters={filters} />
+            </Col>
+          </Row>
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

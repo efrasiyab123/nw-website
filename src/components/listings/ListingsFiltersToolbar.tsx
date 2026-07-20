@@ -1,27 +1,23 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { Badge, Button, Card, CardBody, Col, Form, Offcanvas, Row, Stack } from 'react-bootstrap'
 import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Col,
-  Form,
-  Offcanvas,
-  Row,
-  Stack,
-} from 'react-bootstrap'
-import type { ParsedListingFilters } from '@/lib/listingFilters'
-import { filtersToSearchParams } from '@/lib/listingFilters'
+  areaPresets,
+  bedroomOptions,
+  emptyListingFilters,
+  filtersToSearchParams,
+  rentPricePresets,
+  salePricePresets,
+  type ParsedListingFilters,
+  type PricePreset,
+} from '@/lib/listingFilters'
 import type { ListingFilterOptions } from '@/lib/publicProperty'
 
 type Props = {
   options: ListingFilterOptions
   filters: ParsedListingFilters
-  /** Seçili şehre göre ilçe listesi sunucudan gelir */
-  districtOptions: string[]
   activeFilterCount: number
 }
 
@@ -32,15 +28,34 @@ function hrefForFilters(f: ParsedListingFilters) {
   return s ? `/?${s}` : '/'
 }
 
-export default function ListingsFiltersToolbar({
-  options,
-  filters,
-  districtOptions,
-  activeFilterCount,
-}: Props) {
+function pricePresetsForKind(kind: ParsedListingFilters['kind']): PricePreset[] {
+  if (kind === 'rent') return rentPricePresets
+  return salePricePresets
+}
+
+function matchesPreset(f: ParsedListingFilters, preset: PricePreset): boolean {
+  return f.minPrice === preset.min && f.maxPrice === preset.max
+}
+
+function Chip({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean
+  children: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className={`nw-filter-chip${active ? ' nw-filter-chip--active' : ''}`} onClick={onClick}>
+      {children}
+    </button>
+  )
+}
+
+export default function ListingsFiltersToolbar({ options, filters, activeFilterCount }: Props) {
   const router = useRouter()
   const [showMobile, setShowMobile] = useState(false)
-
   const [draft, setDraft] = useState<ParsedListingFilters>(filters)
 
   useEffect(() => {
@@ -53,24 +68,23 @@ export default function ListingsFiltersToolbar({
   }
 
   const reset = () => {
-    const empty: ParsedListingFilters = {
-      kind: '',
-      city: '',
-      district: '',
-      propertyType: '',
-      minPrice: undefined,
-      maxPrice: undefined,
-      q: '',
-    }
+    const empty = emptyListingFilters()
     setDraft(empty)
     router.push('/')
     setShowMobile(false)
   }
 
+  const applyKindQuick = (kind: ParsedListingFilters['kind']) => {
+    const next = { ...filters, kind: filters.kind === kind ? '' : kind }
+    router.push(hrefForFilters(next))
+  }
+
+  const pricePresets = pricePresetsForKind(draft.kind)
+
   const formFields = (
-    <Stack gap={3}>
+    <Stack gap={4}>
       <Form.Group controlId="filter-q">
-        <Form.Label className="small fw-semibold text-secondary">Anahtar kelime</Form.Label>
+        <Form.Label className="nw-filter-label">Anahtar kelime</Form.Label>
         <Form.Control
           type="search"
           placeholder="Başlıkta ara…"
@@ -81,92 +95,77 @@ export default function ListingsFiltersToolbar({
       </Form.Group>
 
       <Form.Group controlId="filter-kind">
-        <Form.Label className="small fw-semibold text-secondary">İlan türü</Form.Label>
+        <Form.Label className="nw-filter-label">İlan türü</Form.Label>
         <div className="d-flex flex-wrap gap-2">
           {(['', 'sale', 'rent'] as const).map((k) => {
             const label = k === '' ? 'Tümü' : k === 'sale' ? 'Satılık' : 'Kiralık'
-            const active = draft.kind === k
             return (
-              <Button
+              <Chip
                 key={k || 'all'}
-                type="button"
-                variant={active ? 'primary' : 'outline-secondary'}
-                size="sm"
-                className="rounded-pill px-3"
-                onClick={() => setDraft((d) => ({ ...d, kind: k }))}
+                active={draft.kind === k}
+                onClick={() =>
+                  setDraft((d) => ({
+                    ...d,
+                    kind: k,
+                    minPrice: undefined,
+                    maxPrice: undefined,
+                  }))
+                }
               >
                 {label}
-              </Button>
+              </Chip>
             )
           })}
         </div>
       </Form.Group>
 
-      <Row className="g-2">
-        <Col xs={12} md={6}>
-          <Form.Group controlId="filter-city">
-            <Form.Label className="small fw-semibold text-secondary">İl</Form.Label>
-            <Form.Select
-              value={draft.city}
-              onChange={(e) => {
-                const city = e.target.value
-                setDraft((d) => ({ ...d, city, district: '' }))
-              }}
-              className="nw-input"
-            >
-              <option value="">Tüm iller</option>
-              {options.cities.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Form.Select>
-          </Form.Group>
-        </Col>
-        <Col xs={12} md={6}>
-          <Form.Group controlId="filter-district">
-            <Form.Label className="small fw-semibold text-secondary">İlçe</Form.Label>
-            <Form.Select
-              value={draft.district}
-              onChange={(e) => setDraft((d) => ({ ...d, district: e.target.value }))}
-              className="nw-input"
-            >
-              <option value="">Tüm ilçeler</option>
-              {districtOptions.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </Form.Select>
-          </Form.Group>
-        </Col>
-      </Row>
-
       <Form.Group controlId="filter-propertyType">
-        <Form.Label className="small fw-semibold text-secondary">Yapı tipi</Form.Label>
-        <Form.Select
-          value={draft.propertyType}
-          onChange={(e) => setDraft((d) => ({ ...d, propertyType: e.target.value }))}
-          className="nw-input"
-        >
-          <option value="">Tümü</option>
+        <Form.Label className="nw-filter-label">Gayrimenkul tipi</Form.Label>
+        <div className="d-flex flex-wrap gap-2">
+          <Chip active={!draft.propertyType} onClick={() => setDraft((d) => ({ ...d, propertyType: '' }))}>
+            Tümü
+          </Chip>
           {options.propertyTypes.map((t) => (
-            <option key={t} value={t}>
+            <Chip
+              key={t}
+              active={draft.propertyType === t}
+              onClick={() => setDraft((d) => ({ ...d, propertyType: d.propertyType === t ? '' : t }))}
+            >
               {t}
-            </option>
+            </Chip>
           ))}
-        </Form.Select>
+        </div>
       </Form.Group>
 
-      <Row className="g-2">
-        <Col xs={6}>
-          <Form.Group controlId="filter-min">
-            <Form.Label className="small fw-semibold text-secondary">Min. fiyat (₺)</Form.Label>
+      <Form.Group controlId="filter-price">
+        <Form.Label className="nw-filter-label">Fiyat aralığı</Form.Label>
+        <p className="small text-secondary mb-2">
+          Fiyatlar ilanlarda gösterilmez; aralık yalnızca filtreleme içindir.
+        </p>
+        <div className="d-flex flex-wrap gap-2 mb-3">
+          {pricePresets.map((preset) => (
+            <Chip
+              key={preset.id}
+              active={matchesPreset(draft, preset)}
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  minPrice: matchesPreset(d, preset) ? undefined : preset.min,
+                  maxPrice: matchesPreset(d, preset) ? undefined : preset.max,
+                }))
+              }
+            >
+              {preset.label}
+            </Chip>
+          ))}
+        </div>
+        <Row className="g-2">
+          <Col xs={6}>
             <Form.Control
               type="number"
               inputMode="numeric"
               min={0}
-              placeholder="0"
+              placeholder="Min ₺"
               value={draft.minPrice ?? ''}
               onChange={(e) => {
                 const v = e.target.value
@@ -176,17 +175,15 @@ export default function ListingsFiltersToolbar({
                 }))
               }}
               className="nw-input"
+              aria-label="Minimum fiyat"
             />
-          </Form.Group>
-        </Col>
-        <Col xs={6}>
-          <Form.Group controlId="filter-max">
-            <Form.Label className="small fw-semibold text-secondary">Max. fiyat (₺)</Form.Label>
+          </Col>
+          <Col xs={6}>
             <Form.Control
               type="number"
               inputMode="numeric"
               min={0}
-              placeholder="Sınır yok"
+              placeholder="Max ₺"
               value={draft.maxPrice ?? ''}
               onChange={(e) => {
                 const v = e.target.value
@@ -196,14 +193,61 @@ export default function ListingsFiltersToolbar({
                 }))
               }}
               className="nw-input"
+              aria-label="Maksimum fiyat"
             />
-          </Form.Group>
-        </Col>
-      </Row>
+          </Col>
+        </Row>
+      </Form.Group>
+
+      <Form.Group controlId="filter-beds">
+        <Form.Label className="nw-filter-label">Oda sayısı</Form.Label>
+        <div className="d-flex flex-wrap gap-2">
+          <Chip active={!draft.minBedrooms} onClick={() => setDraft((d) => ({ ...d, minBedrooms: undefined }))}>
+            Tümü
+          </Chip>
+          {bedroomOptions.map((opt) => (
+            <Chip
+              key={opt.value}
+              active={draft.minBedrooms === opt.value}
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  minBedrooms: d.minBedrooms === opt.value ? undefined : opt.value,
+                }))
+              }
+            >
+              {opt.label}
+            </Chip>
+          ))}
+        </div>
+      </Form.Group>
+
+      <Form.Group controlId="filter-area">
+        <Form.Label className="nw-filter-label">Minimum alan</Form.Label>
+        <div className="d-flex flex-wrap gap-2">
+          <Chip active={!draft.minAreaM2} onClick={() => setDraft((d) => ({ ...d, minAreaM2: undefined }))}>
+            Tümü
+          </Chip>
+          {areaPresets.map((opt) => (
+            <Chip
+              key={opt.value}
+              active={draft.minAreaM2 === opt.value}
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  minAreaM2: d.minAreaM2 === opt.value ? undefined : opt.value,
+                }))
+              }
+            >
+              {opt.label}
+            </Chip>
+          ))}
+        </div>
+      </Form.Group>
 
       <Stack direction="horizontal" gap={2} className="flex-wrap pt-1">
-        <Button variant="primary" className="rounded-pill px-4" onClick={submit}>
-          Filtrele
+        <Button variant="primary" className="rounded-pill px-4 flex-grow-1" onClick={submit}>
+          Sonuçları göster
         </Button>
         <Button variant="outline-secondary" className="rounded-pill" onClick={reset}>
           Sıfırla
@@ -214,31 +258,52 @@ export default function ListingsFiltersToolbar({
 
   return (
     <>
-      <div className="d-flex d-lg-none align-items-center justify-content-between gap-2 mb-3">
-        <Button
-          variant="outline-dark"
-          className="rounded-pill d-inline-flex align-items-center gap-2"
-          onClick={() => setShowMobile(true)}
-        >
-          <span className="nw-icon-filter" aria-hidden />
-          Filtreler
-          {activeFilterCount > 0 ? (
-            <Badge bg="primary" pill>
-              {activeFilterCount}
-            </Badge>
-          ) : null}
-        </Button>
+      <div className="nw-quick-filters d-lg-none mb-3">
+        <div className="d-flex gap-2 overflow-auto pb-1">
+          <Chip active={!filters.kind} onClick={() => applyKindQuick('')}>
+            Tümü
+          </Chip>
+          <Chip active={filters.kind === 'sale'} onClick={() => applyKindQuick('sale')}>
+            Satılık
+          </Chip>
+          <Chip active={filters.kind === 'rent'} onClick={() => applyKindQuick('rent')}>
+            Kiralık
+          </Chip>
+          <Button
+            variant="outline-dark"
+            size="sm"
+            className="rounded-pill d-inline-flex align-items-center gap-2 flex-shrink-0 ms-auto"
+            onClick={() => setShowMobile(true)}
+          >
+            <span className="nw-icon-filter" aria-hidden />
+            Filtreler
+            {activeFilterCount > 0 ? (
+              <Badge bg="primary" pill>
+                {activeFilterCount}
+              </Badge>
+            ) : null}
+          </Button>
+        </div>
       </div>
 
-      <Offcanvas show={showMobile} onHide={() => setShowMobile(false)} placement="start" className="nw-offcanvas-filters">
+      <Offcanvas
+        show={showMobile}
+        onHide={() => setShowMobile(false)}
+        placement="bottom"
+        className="nw-offcanvas-filters nw-offcanvas-filters--sheet"
+      >
         <Offcanvas.Header closeButton className="border-bottom">
           <Offcanvas.Title className="fw-semibold">Filtreler</Offcanvas.Title>
         </Offcanvas.Header>
-        <Offcanvas.Body>{formFields}</Offcanvas.Body>
+        <Offcanvas.Body className="pb-4">{formFields}</Offcanvas.Body>
       </Offcanvas>
 
-      <Card className="border-0 shadow-sm mb-4 d-none d-lg-block nw-filter-card">
-        <CardBody className="p-4">{formFields}</CardBody>
+      <Card className="border-0 nw-filter-card d-none d-lg-block sticky-top" style={{ top: '5.5rem' }}>
+        <CardBody className="p-4">
+          <h2 className="h6 fw-semibold mb-1">Filtrele</h2>
+          <p className="small text-secondary mb-4">Tür, fiyat aralığı ve özelliklere göre arayın.</p>
+          {formFields}
+        </CardBody>
       </Card>
     </>
   )

@@ -22,3 +22,25 @@ export const contactPhoneTel =
   typeof process.env.NEXT_PUBLIC_CONTACT_PHONE_TEL === 'string' && process.env.NEXT_PUBLIC_CONTACT_PHONE_TEL.trim()
     ? process.env.NEXT_PUBLIC_CONTACT_PHONE_TEL.trim()
     : '+905012409040'
+
+/** Google Maps / ofis konumu */
+export const officeLocation = {
+  title: 'New World Emlak',
+  addressLine1: 'Sarıyakup, Taberdar Sk. No:3/2 Hektar Plaza C blok',
+  addressLine2: 'Karatay, Konya, Türkiye',
+  lat: 37.863308,
+  lng: 32.5026478,
+  placeId: 'ChIJAZ9f8heF0BQRmFsFV7cKgBo',
+} as const
+
+export const officeHours = [
+  { label: 'Pazartesi – Cuma', value: '09:00 – 18:00' },
+  { label: 'Cumartesi', value: '10:00 – 15:00' },
+  { label: 'Pazar', value: 'Kapalı' },
+] as const
+
+export const googleMapsApiKey =
+  typeof process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY === 'string' &&
+  process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.trim()
+    ? process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.trim()
+    : ''

@@ -1,8 +1,10 @@
 import Link from 'next/link'
-import { Badge, Button, Card, CardBody, Col, Row } from 'react-bootstrap'
-import { formatListingPrice } from '@/lib/formatMoney'
-import { contactAgentName, contactEmail, contactPhoneDisplay, contactPhoneTel, siteName } from '@/lib/site'
-import type { PublicPropertyDetail } from '@/lib/publicProperty'
+import { Col, Row } from 'react-bootstrap'
+import AskPriceCallLink from '@/components/AskPriceCallLink'
+import SimilarListingsSection from '@/components/listings/SimilarListingsSection'
+import { formatListingKindLabel } from '@/lib/listingLabels'
+import type { PublicListingCard, PublicPropertyDetail } from '@/lib/publicProperty'
+import ListingContactPanel from './ListingContactPanel'
 import ListingGallery from './ListingGallery'
 import ListingMapSection from './ListingMapSection'
 
@@ -15,25 +17,37 @@ type Props = {
   property: PublicPropertyDetail
   imageUrls: string[]
   promoVideoUrl?: string | null
+  similarListings: PublicListingCard[]
+  imageUrlFor: (mainimage: string | null) => string | null
 }
 
-export default function ListingDetailView({ property, imageUrls, promoVideoUrl }: Props) {
-  const locationParts = [property.neighborhood, property.district, property.city, property.country].filter(Boolean)
-  const locationLabel = locationParts.length ? locationParts.join(', ') : 'Konum bilgisi yakında'
+type SpecItem = { label: string; value: string; highlight?: boolean }
 
-  const specs: { label: string; value: string | null }[] = [
-    { label: 'Oda / salon', value: property.rooms || null },
-    { label: 'Yatak odası', value: property.bedrooms != null ? String(property.bedrooms) : null },
-    { label: 'Banyo', value: property.bathrooms != null ? String(property.bathrooms) : null },
-    { label: 'Brüt alan', value: formatArea(property.sqftGross) },
-    { label: 'Net alan', value: formatArea(property.sqftNet) },
-    { label: 'Bina yaşı', value: property.buildingAge != null ? `${property.buildingAge} yıl` : null },
-    { label: 'Bulunduğu kat', value: property.floor != null ? String(property.floor) : null },
-    { label: 'Kat sayısı', value: property.totalFloors != null ? String(property.totalFloors) : null },
-    { label: 'Isıtma', value: property.heating || null },
-    { label: 'Cephe', value: property.facade || null },
-    { label: 'Tapu durumu', value: property.deedStatus || null },
+export default function ListingDetailView({
+  property,
+  imageUrls,
+  promoVideoUrl,
+  similarListings,
+  imageUrlFor,
+}: Props) {
+  const locationParts = [property.neighborhood, property.district, property.city].filter(Boolean)
+  const locationLabel = locationParts.length ? locationParts.join(', ') : 'Konya bölgesi'
+
+  const specs: SpecItem[] = [
+    { label: 'Oda / salon', value: property.rooms || '', highlight: true },
+    { label: 'Yatak odası', value: property.bedrooms != null ? String(property.bedrooms) : '' },
+    { label: 'Banyo', value: property.bathrooms != null ? String(property.bathrooms) : '' },
+    { label: 'Net alan', value: formatArea(property.sqftNet) || '', highlight: true },
+    { label: 'Brüt alan', value: formatArea(property.sqftGross) || '' },
+    { label: 'Bina yaşı', value: property.buildingAge != null ? `${property.buildingAge} yıl` : '' },
+    { label: 'Bulunduğu kat', value: property.floor != null ? String(property.floor) : '' },
+    { label: 'Kat sayısı', value: property.totalFloors != null ? String(property.totalFloors) : '' },
+    { label: 'Isıtma', value: property.heating || '' },
+    { label: 'Cephe', value: property.facade || '' },
+    { label: 'Tapu durumu', value: property.deedStatus || '' },
   ].filter((x) => x.value)
+
+  const quickStats = specs.filter((s) => s.highlight && s.value)
 
   const showMap =
     property.latitude != null &&
@@ -41,137 +55,110 @@ export default function ListingDetailView({ property, imageUrls, promoVideoUrl }
     Number.isFinite(property.latitude) &&
     Number.isFinite(property.longitude)
 
+  const kindLabel = formatListingKindLabel(property.type)
+
   return (
-    <div className="nw-page min-vh-100 py-3 py-md-5">
-      <div className="container nw-container px-3 px-sm-4">
-        <div className="nw-detail-hero p-3 p-md-4 mb-4">
-          <Row className="align-items-start g-3 g-lg-4">
-            <Col xs={12} lg>
-              <Link
-                href="/"
-                className="text-decoration-none small text-secondary nw-nav-link d-inline-flex align-items-center gap-1"
-              >
-                <span aria-hidden>←</span> İlanlara dön
-              </Link>
-              <h1 className="fw-bold nw-title mt-2 mb-0 nw-detail-title">{property.title}</h1>
-              <p className="text-secondary mb-0 mt-2 small nw-lead-muted">{locationLabel}</p>
-            </Col>
-            <Col xs={12} lg="auto" className="text-start text-lg-end">
-              <div className="fs-4 fw-bold text-primary">{formatListingPrice(property.price)}</div>
-              <div className="d-flex flex-wrap gap-1 justify-content-start justify-content-lg-end mt-2">
-                <Badge bg="primary" className="fw-normal rounded-pill">
-                  {property.type}
-                </Badge>
-                <Badge bg="secondary" className="fw-normal rounded-pill">
-                  {property.propertyType}
-                </Badge>
-                {property.status ? (
-                  <Badge bg="light" text="dark" className="fw-normal border rounded-pill">
-                    {property.status}
-                  </Badge>
-                ) : null}
-              </div>
-            </Col>
-          </Row>
+    <div className="nw-detail-page pb-4 pb-md-5">
+      <div className="container nw-container px-3 px-sm-4 pt-3 pt-md-4">
+        <Link
+          href="/"
+          className="text-decoration-none small text-secondary nw-nav-link d-inline-flex align-items-center gap-1 mb-3"
+        >
+          <span aria-hidden>←</span> Tüm ilanlar
+        </Link>
+
+        <div className="nw-detail-gallery-shell mb-3 mb-md-4">
+          <ListingGallery imageUrls={imageUrls} promoVideoUrl={promoVideoUrl} title={property.title} />
+          <div className="nw-detail-gallery-badges">
+            <span className="nw-detail-badge">{kindLabel}</span>
+            <span className="nw-detail-badge nw-detail-badge--muted">{property.propertyType}</span>
+          </div>
         </div>
+
+        <header className="nw-detail-head mb-3">
+          <h1 className="nw-detail-title mb-2">{property.title}</h1>
+          <p className="text-secondary mb-0 d-flex align-items-start gap-1 small">
+            <span className="nw-icon-pin mt-1" aria-hidden />
+            <span>{locationLabel}</span>
+          </p>
+        </header>
+
+        <div className="nw-detail-price-banner mb-3 mb-md-4">
+          <div>
+            <p className="small text-secondary mb-1">Fiyat bilgisi</p>
+            <p className="mb-0 fw-semibold text-dark">Yasal düzenleme gereği fiyat web sitesinde yayınlanmaz.</p>
+          </div>
+          <AskPriceCallLink className="nw-ask-price-btn flex-shrink-0" variant="button" />
+        </div>
+
+        {quickStats.length > 0 ? (
+          <div className="nw-detail-quickstats mb-4">
+            {quickStats.map((stat) => (
+              <div key={stat.label} className="nw-detail-stat-pill">
+                <span className="nw-detail-stat-value">{stat.value}</span>
+                <span className="nw-detail-stat-label">{stat.label}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         <Row className="g-4">
           <Col lg={7}>
-            <ListingGallery imageUrls={imageUrls} promoVideoUrl={promoVideoUrl} title={property.title} />
             {property.description ? (
-              <Card className="mt-4 border-0 shadow-sm rounded-4">
-                <CardBody className="p-3 p-md-4">
-                  <h2 className="h6 text-uppercase text-secondary fw-semibold mb-3 small">Açıklama</h2>
-                  <div className="text-secondary" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>
-                    {property.description}
-                  </div>
-                </CardBody>
-              </Card>
+              <section className="nw-detail-panel mb-4">
+                <h2 className="nw-detail-section-title">Açıklama</h2>
+                <div className="nw-detail-description text-secondary">{property.description}</div>
+              </section>
+            ) : null}
+
+            {showMap ? (
+              <section className="nw-detail-panel mb-4">
+                <h2 className="nw-detail-section-title">Konum</h2>
+                <ListingMapSection lat={property.latitude!} lng={property.longitude!} title={property.title} />
+                <p className="small text-secondary mt-2 mb-0">
+                  Harita yaklaşık konumu gösterir; güvenlik nedeniyle tam adres paylaşılmaz.
+                </p>
+              </section>
             ) : null}
           </Col>
 
           <Col lg={5}>
-            <Card className="border-0 shadow-sm mb-4 rounded-4">
-              <CardBody className="p-3 p-md-4">
-                <h2 className="h6 text-uppercase text-secondary fw-semibold mb-3 small">Özellikler</h2>
-                {specs.length ? (
-                  <ul className="list-unstyled mb-0">
+            <div className="nw-detail-sidebar">
+              {specs.length > 0 ? (
+                <section className="nw-detail-panel mb-4">
+                  <h2 className="nw-detail-section-title">Özellikler</h2>
+                  <div className="nw-detail-spec-grid">
                     {specs.map((s) => (
-                      <li
-                        key={s.label}
-                        className="d-flex justify-content-between py-2 border-bottom border-light gap-2"
-                      >
-                        <span className="text-secondary small">{s.label}</span>
-                        <span className="fw-medium text-end text-break">{s.value}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-secondary small mb-0">Teknik detaylar yakında güncellenecek.</p>
-                )}
-              </CardBody>
-            </Card>
-
-            {property.features.length ? (
-              <Card className="border-0 shadow-sm mb-4 rounded-4">
-                <CardBody className="p-3 p-md-4">
-                  <h2 className="h6 text-uppercase text-secondary fw-semibold mb-3 small">Donanım</h2>
-                  <div className="d-flex flex-wrap gap-2">
-                    {property.features.map((f) => (
-                      <Badge key={f.id} bg="light" text="dark" className="fw-normal border rounded-pill">
-                        {f.name}
-                      </Badge>
+                      <div key={s.label} className="nw-detail-spec-item">
+                        <span className="nw-detail-spec-label">{s.label}</span>
+                        <span className="nw-detail-spec-value">{s.value}</span>
+                      </div>
                     ))}
                   </div>
-                </CardBody>
-              </Card>
-            ) : null}
+                </section>
+              ) : null}
 
-            {showMap ? (
-              <div className="mb-4">
-                <h2 className="h6 text-uppercase text-secondary fw-semibold mb-3 small">Konum</h2>
-                <ListingMapSection lat={property.latitude!} lng={property.longitude!} title={property.title} />
-                <p className="small text-secondary mt-2 mb-0">Harita yaklaşık konumu gösterir; tam adres paylaşılmaz.</p>
+              {property.features.length > 0 ? (
+                <section className="nw-detail-panel mb-4">
+                  <h2 className="nw-detail-section-title">Donanım</h2>
+                  <div className="d-flex flex-wrap gap-2">
+                    {property.features.map((f) => (
+                      <span key={f.id} className="nw-detail-feature-chip">
+                        {f.name}
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <div className="d-none d-lg-block nw-detail-panel nw-detail-panel--cta p-0 overflow-hidden">
+                <ListingContactPanel propertyTitle={property.title} className="h-100" />
               </div>
-            ) : null}
-
-            <Card className="border-0 shadow-sm text-white rounded-4 nw-cta-card">
-              <CardBody className="p-3 p-md-4">
-                <h2 className="h6 text-uppercase opacity-75 mb-2 small">İletişim</h2>
-                <p className="mb-1 fw-semibold">{contactAgentName}</p>
-                <p className="mb-3 small opacity-90">
-                  <a href={`tel:${contactPhoneTel}`} className="text-white text-decoration-none">
-                    {contactPhoneDisplay}
-                  </a>
-                </p>
-                <p className="mb-3 small opacity-90">
-                  Bu ilan için bilgi veya randevu: {siteName}
-                </p>
-                <div className="d-grid gap-2">
-                  <Button variant="light" className="rounded-pill fw-semibold" href={`tel:${contactPhoneTel}`}>
-                    Telefonla ara
-                  </Button>
-                  <Button
-                    variant="outline-light"
-                    className="rounded-pill"
-                    href={`https://wa.me/${contactPhoneTel.replace(/\D/g, '')}?text=${encodeURIComponent(`Merhaba, "${property.title}" ilanı hakkında bilgi almak istiyorum.`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    WhatsApp
-                  </Button>
-                  <Button
-                    variant="outline-light"
-                    className="rounded-pill"
-                    href={`mailto:${contactEmail}?subject=${encodeURIComponent(`İlan: ${property.title}`)}`}
-                  >
-                    E-posta
-                  </Button>
-                </div>
-              </CardBody>
-            </Card>
+            </div>
           </Col>
         </Row>
+
+        <SimilarListingsSection items={similarListings} imageUrlFor={imageUrlFor} />
       </div>
     </div>
   )
