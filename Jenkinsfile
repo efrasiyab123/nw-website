@@ -58,7 +58,7 @@ pipeline {
 
     stage('Deploy') {
       steps {
-        sh '''#!/usr/bin/env bash
+        sh(script: '''
           set -e
 
           if ! command -v docker >/dev/null 2>&1; then
@@ -145,7 +145,7 @@ EOF
           docker compose build --no-cache
           docker compose up -d --force-recreate
           docker compose ps
-        '''
+        ''', shell: '/bin/bash')
       }
     }
   }

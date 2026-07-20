@@ -18,6 +18,6 @@ ENV CI_IGNORE_TYPE_ERRORS=1
 RUN npm run build
 
 ENV NODE_ENV=production
-EXPOSE 3003
+EXPOSE 3004
 
-CMD ["npx", "next", "start", "-p", "3003"]
+CMD ["npx", "next", "start", "-p", "3004"]

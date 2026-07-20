@@ -14,7 +14,7 @@ services:
       - CRM_PUBLIC_ORIGIN=${CRM_PUBLIC_ORIGIN:-https://crm.newworldemlak.com.tr}
     restart: unless-stopped
     ports:
-      - "3003:3003"
+      - "3004:3004"
     networks:
       - bridge_network
 
