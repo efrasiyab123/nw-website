@@ -17,6 +17,29 @@ export type ParsedListingFilters = {
   minBedrooms?: number
   minAreaM2?: number
   q: string
+  /** Fiyat aralığının para birimi; ilan hangi para birimiyle girildiyse onunla eşleşir. */
+  cur: ListingCurrency
+  district: string
+}
+
+export const LISTING_CURRENCIES = [
+  { value: 'TRY', label: 'TL', symbol: '₺' },
+  { value: 'EUR', label: 'Euro', symbol: '€' },
+  { value: 'USD', label: 'Dolar', symbol: '$' },
+  { value: 'GBP', label: 'Sterlin', symbol: '£' },
+] as const
+export type ListingCurrency = (typeof LISTING_CURRENCIES)[number]['value']
+
+/** CRM'de aynı para birimi farklı yazılmış olabilir (TL / TRY / ₺). */
+const CURRENCY_ALIASES: Record<ListingCurrency, string[]> = {
+  TRY: ['TRY', 'TL', '₺'],
+  EUR: ['EUR', 'EURO', '€'],
+  USD: ['USD', 'DOLAR', '$'],
+  GBP: ['GBP', 'STERLIN', '£'],
+}
+
+export function currencySymbol(cur: ListingCurrency): string {
+  return LISTING_CURRENCIES.find((c) => c.value === cur)?.symbol ?? '₺'
 }
 
 export type PricePreset = {
@@ -89,6 +112,8 @@ export function parseListingFilters(sp: Record<string, string | string[] | undef
     minBedrooms: minBedrooms != null && minBedrooms > 0 ? minBedrooms : undefined,
     minAreaM2: minAreaM2 != null && minAreaM2 > 0 ? minAreaM2 : undefined,
     q: (g('q') ?? '').trim().slice(0, 120),
+    cur: (LISTING_CURRENCIES.some((c) => c.value === (g('cur') ?? '').toUpperCase()) ? (g('cur') as string).toUpperCase() : 'TRY') as ListingCurrency,
+    district: (g('district') ?? '').trim().slice(0, 60),
   }
 }
 
@@ -101,6 +126,8 @@ export function filtersToSearchParams(f: ParsedListingFilters): URLSearchParams 
   if (f.minBedrooms != null) p.set('beds', String(f.minBedrooms))
   if (f.minAreaM2 != null) p.set('area', String(f.minAreaM2))
   if (f.q) p.set('q', f.q)
+  if (f.cur !== 'TRY' && (f.minPrice != null || f.maxPrice != null)) p.set('cur', f.cur)
+  if (f.district) p.set('district', f.district)
   return p
 }
 
@@ -109,7 +136,7 @@ export function buildListingsHref(page: number, f: ParsedListingFilters): string
   const p = filtersToSearchParams(f)
   if (page > 1) p.set('page', String(page))
   const s = p.toString()
-  return s ? `/?${s}` : '/'
+  return s ? `/ilan?${s}` : '/ilan'
 }
 
 export function emptyListingFilters(): ParsedListingFilters {
@@ -121,6 +148,8 @@ export function emptyListingFilters(): ParsedListingFilters {
     minBedrooms: undefined,
     minAreaM2: undefined,
     q: '',
+    cur: 'TRY',
+    district: '',
   }
 }
 
@@ -133,19 +162,21 @@ export function countActiveFilters(f: ParsedListingFilters): number {
   if (f.minBedrooms != null) n += 1
   if (f.minAreaM2 != null) n += 1
   if (f.q) n += 1
+  if (f.district) n += 1
   return n
 }
 
-export function formatFilterAmount(amount: number): string {
+export function formatFilterAmount(amount: number, cur: ListingCurrency = 'TRY'): string {
+  const sym = currencySymbol(cur)
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000
-    return Number.isInteger(m) ? `${m} M ₺` : `${m.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} M ₺`
+    return Number.isInteger(m) ? `${m} M ${sym}` : `${m.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} M ${sym}`
   }
   if (amount >= 1_000) {
     const k = amount / 1_000
-    return Number.isInteger(k) ? `${k} bin ₺` : `${k.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} bin ₺`
+    return Number.isInteger(k) ? `${k} bin ${sym}` : `${k.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} bin ${sym}`
   }
-  return `${amount.toLocaleString('tr-TR')} ₺`
+  return `${amount.toLocaleString('tr-TR')} ${sym}`
 }
 
 export function describeActiveFilters(f: ParsedListingFilters): { key: keyof ParsedListingFilters; label: string }[] {
@@ -154,21 +185,22 @@ export function describeActiveFilters(f: ParsedListingFilters): { key: keyof Par
   if (f.kind === 'rent') chips.push({ key: 'kind', label: 'Kiralık' })
   if (f.propertyType) chips.push({ key: 'propertyType', label: f.propertyType })
   if (f.minPrice != null && f.maxPrice != null) {
-    chips.push({ key: 'minPrice', label: `${formatFilterAmount(f.minPrice)} – ${formatFilterAmount(f.maxPrice)}` })
+    chips.push({ key: 'minPrice', label: `${formatFilterAmount(f.minPrice, f.cur)} – ${formatFilterAmount(f.maxPrice, f.cur)}` })
   } else if (f.minPrice != null) {
-    chips.push({ key: 'minPrice', label: `${formatFilterAmount(f.minPrice)} ve üzeri` })
+    chips.push({ key: 'minPrice', label: `${formatFilterAmount(f.minPrice, f.cur)} ve üzeri` })
   } else if (f.maxPrice != null) {
-    chips.push({ key: 'maxPrice', label: `${formatFilterAmount(f.maxPrice)} altı` })
+    chips.push({ key: 'maxPrice', label: `${formatFilterAmount(f.maxPrice, f.cur)} altı` })
   }
   if (f.minBedrooms != null) chips.push({ key: 'minBedrooms', label: `${f.minBedrooms}+ oda` })
   if (f.minAreaM2 != null) chips.push({ key: 'minAreaM2', label: `${f.minAreaM2}+ m²` })
   if (f.q) chips.push({ key: 'q', label: `“${f.q}”` })
+  if (f.district) chips.push({ key: 'district', label: f.district })
   return chips
 }
 
 export function clearFilterKey(f: ParsedListingFilters, key: keyof ParsedListingFilters): ParsedListingFilters {
   const next = { ...f }
-  if (key === 'kind' || key === 'propertyType' || key === 'q') {
+  if (key === 'kind' || key === 'propertyType' || key === 'q' || key === 'district') {
     next[key] = '' as never
   } else {
     next[key] = undefined as never
@@ -210,11 +242,18 @@ export function buildPublicListingWhere(f: ParsedListingFilters): Prisma.Propert
   if (f.propertyType) {
     parts.push({ propertyType: { equals: f.propertyType, mode: 'insensitive' } })
   }
+  if (f.minPrice != null || f.maxPrice != null) {
+    // Fiyat yalnızca filtrelemede kullanılır, sitede gösterilmez. Para birimi ilanınkiyle eşleşmeli.
+    parts.push({ OR: CURRENCY_ALIASES[f.cur].map((c) => ({ currency: { equals: c, mode: 'insensitive' as const } })) })
+  }
   if (f.minPrice != null) {
     parts.push({ price: { not: null, gte: f.minPrice } })
   }
   if (f.maxPrice != null) {
     parts.push({ price: { not: null, lte: f.maxPrice } })
+  }
+  if (f.district) {
+    parts.push({ district: { equals: f.district, mode: 'insensitive' } })
   }
   if (f.minBedrooms != null) {
     parts.push({ bedrooms: { gte: f.minBedrooms } })
@@ -225,7 +264,13 @@ export function buildPublicListingWhere(f: ParsedListingFilters): Prisma.Propert
     })
   }
   if (f.q) {
-    parts.push({ title: { contains: f.q, mode: 'insensitive' } })
+    parts.push({
+      OR: [
+        { title: { contains: f.q, mode: 'insensitive' } },
+        { neighborhood: { contains: f.q, mode: 'insensitive' } },
+        { district: { contains: f.q, mode: 'insensitive' } },
+      ],
+    })
   }
 
   return { AND: parts }

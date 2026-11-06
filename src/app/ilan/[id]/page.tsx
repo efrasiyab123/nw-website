@@ -93,7 +93,7 @@ export default async function ListingDetailPage({ params }: Props) {
     }),
   ])
 
-  const imageUrlFor = (mainimage: string | null) => toCrmAbsoluteMediaUrl(crmOrigin, mainimage)
+  const floorPlanUrl = toCrmAbsoluteMediaUrl(crmOrigin, property.floorPlan)
 
   const listingJsonLd = {
     '@context': 'https://schema.org',
@@ -119,7 +119,7 @@ export default async function ListingDetailPage({ params }: Props) {
         data={[
           listingJsonLd,
           breadcrumbJsonLd([
-            { name: 'İlanlar', path: '/' },
+            { name: 'İlanlar', path: '/ilan' },
             { name: property.title, path: `/ilan/${property.id}` },
           ]),
         ]}
@@ -128,8 +128,9 @@ export default async function ListingDetailPage({ params }: Props) {
         property={property}
         imageUrls={imageUrls}
         promoVideoUrl={promoVideoUrl}
+        floorPlanUrl={floorPlanUrl}
         similarListings={similarListings}
-        imageUrlFor={imageUrlFor}
+        crmOrigin={crmOrigin}
       />
     </>
   )

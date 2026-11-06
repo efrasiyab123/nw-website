@@ -46,6 +46,9 @@ model Property {
 
   publishOnWebsite Boolean @default(true)
 
+  // CRM ek alanları (JSON). Web yalnızca kat planı ve özellik listelerini okur.
+  extra Json?
+
   deletedAt DateTime?
 
   images   PropertyImage[]

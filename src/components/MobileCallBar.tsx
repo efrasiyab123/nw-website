@@ -25,8 +25,8 @@ export default function MobileCallBar() {
         >
           WhatsApp
         </a>
-        {pathname !== '/' ? (
-          <Link href="/" className="nw-mobile-callbar-btn nw-mobile-callbar-btn--ghost">
+        {pathname !== '/ilan' ? (
+          <Link href="/ilan" className="nw-mobile-callbar-btn nw-mobile-callbar-btn--ghost">
             İlanlar
           </Link>
         ) : (

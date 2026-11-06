@@ -5,8 +5,9 @@ import { listPublicPropertySitemapEntries } from '@/lib/publicProperty'
 const staticRoutes: { path: string; changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']; priority: number }[] =
   [
     { path: '/', changeFrequency: 'daily', priority: 1 },
-    { path: '/?kind=sale', changeFrequency: 'daily', priority: 0.9 },
-    { path: '/?kind=rent', changeFrequency: 'daily', priority: 0.9 },
+    { path: '/ilan', changeFrequency: 'daily', priority: 0.95 },
+    { path: '/ilan?kind=sale', changeFrequency: 'daily', priority: 0.9 },
+    { path: '/ilan?kind=rent', changeFrequency: 'daily', priority: 0.9 },
     { path: '/hakkimizda', changeFrequency: 'monthly', priority: 0.7 },
     { path: '/hizmetlerimiz', changeFrequency: 'monthly', priority: 0.7 },
     { path: '/iletisim', changeFrequency: 'monthly', priority: 0.8 },

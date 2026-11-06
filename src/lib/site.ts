@@ -44,3 +44,8 @@ export const googleMapsApiKey =
   process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.trim()
     ? process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.trim()
     : ''
+
+/** WhatsApp sohbet bağlantısı (hazır mesajla). */
+export function whatsappHref(message: string): string {
+  return `https://wa.me/${contactPhoneTel.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`
+}

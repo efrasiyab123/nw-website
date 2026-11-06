@@ -29,8 +29,6 @@ export const publicPropertyDetailSelect = {
   mainimage: true,
   promoVideo: true,
   deedStatus: true,
-  price: true,
-  currency: true,
   createdAt: true,
   updatedAt: true,
   images: {
@@ -44,23 +42,51 @@ export const publicPropertyDetailSelect = {
   },
 } satisfies Prisma.PropertySelect
 
-export type PublicPropertyDetail = Prisma.PropertyGetPayload<{ select: typeof publicPropertyDetailSelect }>
+export type PublicPropertyDetail = Prisma.PropertyGetPayload<{ select: typeof publicPropertyDetailSelect }> & {
+  /** CRM `extra` içinden yalnızca web'e uygun alanlar (malik, not vb. asla gelmez). */
+  floorPlan: string | null
+  featureGroups: { label: string; values: string[] }[]
+}
+
+/** `extra` JSON'undan yalnızca kat planı ve özellik listeleri alınır; geri kalanı (iç notlar) dışarı çıkmaz. */
+const EXTRA_FEATURE_GROUPS: [string, string][] = [
+  ['featuresInterior', 'İç özellikler'],
+  ['featuresExterior', 'Dış özellikler'],
+  ['featuresView', 'Manzara'],
+  ['featuresFacade', 'Cephe'],
+  ['featuresNeighborhood', 'Muhit'],
+  ['featuresAccessibility', 'Engelli uygunluk'],
+]
+
+function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | 'featureGroups'> {
+  const e = extra && typeof extra === 'object' && !Array.isArray(extra) ? (extra as Record<string, unknown>) : {}
+  const floorPlan = typeof e.floorPlan === 'string' && e.floorPlan.trim() ? e.floorPlan.trim() : null
+  const featureGroups = EXTRA_FEATURE_GROUPS.map(([key, label]) => ({
+    label,
+    values: Array.isArray(e[key]) ? (e[key] as unknown[]).filter((v): v is string => typeof v === 'string' && !!v.trim()) : [],
+  })).filter((g) => g.values.length)
+  return { floorPlan, featureGroups }
+}
 
 export async function getPublicPropertyById(id: string): Promise<PublicPropertyDetail | null> {
   if (!id || id.length > 64) return null
 
-  return getPrisma().property.findFirst({
+  const row = await getPrisma().property.findFirst({
     where: {
       id,
       ...publicListingBaseWhere,
     },
-    select: publicPropertyDetailSelect,
+    select: { ...publicPropertyDetailSelect, extra: true },
   })
+  if (!row) return null
+  const { extra, ...rest } = row
+  return { ...rest, ...publicExtra(extra) }
 }
 
 const LIST_PAGE_SIZE = 24
 const MAX_LIST_OFFSET = 10_000
 
+// Fiyat bilinçli olarak seçilmez: web sitesinde fiyat gösterilmez.
 const listSelect = {
   id: true,
   title: true,
@@ -68,9 +94,14 @@ const listSelect = {
   propertyType: true,
   city: true,
   district: true,
-  price: true,
-  currency: true,
+  neighborhood: true,
+  rooms: true,
+  bedrooms: true,
+  bathrooms: true,
+  sqftGross: true,
+  sqftNet: true,
   mainimage: true,
+  images: { orderBy: { id: 'asc' as const }, take: 1, select: { url: true } },
 } satisfies Prisma.PropertySelect
 
 export type PublicListingCard = Prisma.PropertyGetPayload<{ select: typeof listSelect }>
@@ -180,4 +211,59 @@ export async function listSimilarProperties(
   }
 
   return picked
+}
+
+/** Ana sayfa: son ilanlar, semt bazında ilan sayıları ve toplam. */
+export async function getHomePageData(limit = 6): Promise<{
+  latest: PublicListingCard[]
+  districts: { name: string; count: number; image: string | null }[]
+  total: number
+  saleCount: number
+  rentCount: number
+}> {
+  const prisma = getPrisma()
+  const [latest, groups, total, saleCount, rentCount] = await Promise.all([
+    prisma.property.findMany({ where: baseListWhere, orderBy: { createdAt: 'desc' }, take: limit, select: listSelect }),
+    prisma.property.groupBy({
+      by: ['district'],
+      where: { ...baseListWhere, district: { not: null } },
+      _count: { _all: true },
+      orderBy: { _count: { district: 'desc' } },
+      take: 8,
+    }),
+    prisma.property.count({ where: baseListWhere }),
+    prisma.property.count({ where: buildPublicListingWhere({ ...emptyFilters(), kind: 'sale' }) }),
+    prisma.property.count({ where: buildPublicListingWhere({ ...emptyFilters(), kind: 'rent' }) }),
+  ])
+  const districts = await Promise.all(
+    groups
+      .filter((g) => g.district?.trim())
+      .map(async (g) => {
+        // Kapak için konut fotoğrafı tercih edilir; arsa görsellerinde çoğu zaman afiş/yazı oluyor.
+        const covers = await prisma.property.findMany({
+          where: { ...baseListWhere, district: g.district, mainimage: { not: null } },
+          orderBy: { createdAt: 'desc' },
+          take: 6,
+          select: { mainimage: true, propertyType: true },
+        })
+        const cover = covers.find((c) => /villa|daire|konut|müstakil/i.test(c.propertyType)) ?? covers[0]
+        return { name: g.district as string, count: g._count._all, image: cover?.mainimage ?? null }
+      }),
+  )
+  return { latest, districts, total, saleCount, rentCount }
+}
+
+function emptyFilters(): ParsedListingFilters {
+  return { kind: '', propertyType: '', q: '', cur: 'TRY', district: '' }
+}
+
+/** Filtre için yayındaki ilanların ilçe listesi (alfabetik). */
+export async function listPublicDistricts(): Promise<string[]> {
+  const rows = await getPrisma().property.findMany({
+    where: { ...baseListWhere, district: { not: null } },
+    select: { district: true },
+    distinct: ['district'],
+    orderBy: { district: 'asc' },
+  })
+  return rows.map((r) => r.district).filter((d): d is string => !!d?.trim())
 }
