@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { permanentRedirect } from 'next/navigation'
 import HlHeroSearch from '@/components/hl/HlHeroSearch'
 import HlPropertyCard from '@/components/hl/HlPropertyCard'
+import LocationsSwiper from '@/components/homelengo/home/LocationsSwiper'
+import RecommendedTabs from '@/components/homelengo/home/RecommendedTabs'
+import WordEffect1 from '@/components/homelengo/home/WordEffect1'
 import { getCrmPublicOriginOrNull, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
 import { dbErrorHint } from '@/lib/dbErrorHint'
 import { getHomePageData, getListingFilterOptions } from '@/lib/publicProperty'
@@ -14,16 +17,40 @@ export const dynamic = 'force-dynamic'
 export const metadata = createPageMetadata({
   title: 'Konya satılık ve kiralık gayrimenkul',
   description:
-    'Konya Meram, Selçuklu ve Karatay\'da satılık ve kiralık daire, arsa ve işyeri ilanları. New World Emlak ile güvenilir gayrimenkul danışmanlığı.',
+    "Konya Meram, Selçuklu ve Karatay'da satılık ve kiralık daire, arsa ve işyeri ilanları. New World Emlak ile güvenilir gayrimenkul danışmanlığı.",
   path: '/',
   keywords: ['Konya emlak', 'satılık daire Konya', 'kiralık daire Konya', 'Konya arsa', 'New World Emlak'],
 })
+
+const SERVICES = [
+  {
+    image: siteImages.serviceSale,
+    title: 'Ev Satın Alın',
+    text: 'Bütçenize ve beklentinize uygun evi birlikte bulalım. Gösterimden tapuya kadar her adımda yanınızdayız.',
+    href: '/ilan?kind=sale',
+    cta: 'Satılık ilanlar',
+  },
+  {
+    image: siteImages.serviceValuation,
+    title: 'Evinizi Satalım',
+    text: 'Mülkünüzün gerçek piyasa değerini belirleyip doğru alıcıyla hızlı ve güvenli şekilde buluşturuyoruz.',
+    href: '/iletisim',
+    cta: 'Bize ulaşın',
+  },
+  {
+    image: siteImages.serviceRent,
+    title: 'Kiralık Ev Bulun',
+    text: 'Yaşam tarzınıza uygun kiralık daire ve işyerlerini sizin için seçiyor, sözleşme sürecini kolaylaştırıyoruz.',
+    href: '/ilan?kind=rent',
+    cta: 'Kiralık ilanlar',
+  },
+]
 
 const BENEFITS = [
   {
     icon: 'icon-proven',
     title: 'Bölgeyi iyi tanıyoruz',
-    text: 'Konya\'nın mahallelerini, imar durumlarını ve gerçek piyasa değerlerini biliyoruz; doğru evi doğru fiyata bulmanıza yardım ediyoruz.',
+    text: "Konya'nın mahallelerini, imar durumlarını ve gerçek piyasa değerlerini biliyoruz; doğru evi doğru fiyata bulmanıza yardım ediyoruz.",
   },
   {
     icon: 'icon-customize',
@@ -37,8 +64,11 @@ const BENEFITS = [
   },
 ]
 
+const HOUSING = /villa|daire|konut|müstakil|residence/i
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
+/** Homelengo "Home 01" sayfası, CRM verisiyle. */
 export default async function HomePage({ searchParams }: Props) {
   // Eski site ilanları ana sayfada filtreliyordu (/?kind=sale): bu bağlantılar /ilan'a taşınır.
   const sp = await searchParams
@@ -54,7 +84,7 @@ export default async function HomePage({ searchParams }: Props) {
   let data: Awaited<ReturnType<typeof getHomePageData>>
   let propertyTypes: string[] = []
   try {
-    ;[data, { propertyTypes }] = await Promise.all([getHomePageData(6), getListingFilterOptions()])
+    ;[data, { propertyTypes }] = await Promise.all([getHomePageData(24), getListingFilterOptions()])
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Veritabanına bağlanılamadı.'
     return (
@@ -69,24 +99,27 @@ export default async function HomePage({ searchParams }: Props) {
   }
 
   // Hero için konut fotoğrafı tercih edilir (arsa afişleri üzerinde yazı olabiliyor).
-  const heroSource =
-    data.latest.find((p) => p.mainimage && /villa|daire|konut|müstakil|residence/i.test(p.propertyType)) ?? data.latest.find((p) => p.mainimage)
+  const heroSource = data.latest.find((p) => p.mainimage && HOUSING.test(p.propertyType)) ?? data.latest.find((p) => p.mainimage)
   const heroImage = toCrmAbsoluteMediaUrl(crmOrigin, heroSource?.mainimage)
+  const recommended = data.latest.slice(0, 9)
+  const recommendedTypes = [...new Set(recommended.map((p) => p.propertyType).filter(Boolean))]
+  const featured = data.latest.filter((p) => HOUSING.test(p.propertyType)).slice(0, 6)
+  const locations = data.districts.map((d) => ({ name: d.name, count: d.count, image: toCrmAbsoluteMediaUrl(crmOrigin, d.image) }))
 
   return (
     <>
-      {/* Hero */}
-      <section
-        className="flat-slider home-1 nw-hl-hero"
-        style={heroImage ? { backgroundImage: `url("${heroImage}")` } : undefined}>
+      {/* Hero (flat-slider home-1) */}
+      <section className="flat-slider home-1 nw-hl-hero" style={heroImage ? { backgroundImage: `url("${heroImage}")` } : undefined}>
         <div className="container relative">
           <div className="row">
             <div className="col-lg-12">
               <div className="slider-content">
                 <div className="heading text-center">
-                  <h1 className="title-large text-white">Konya&apos;da Hayalinizdeki Ev</h1>
+                  <h1 className="title-large text-white animationtext slide">
+                    Konya&apos;da <WordEffect1 strings={['Hayalinizdeki Ev', 'Yatırımlık Arsa', 'Kiralık Daire']} />
+                  </h1>
                   <p className="subtitle text-white body-2">
-                    {data.total} güncel ilan · Satılık ve kiralık daire, arsa, villa ve işyeri. Size uygun olanı birlikte bulalım.
+                    {data.total} güncel ilan ile satılık ve kiralık daire, arsa, villa ve işyeri. Size uygun olanı birlikte bulalım.
                   </p>
                 </div>
                 <HlHeroSearch propertyTypes={propertyTypes} districts={data.districts.map((d) => d.name)} />
@@ -97,84 +130,43 @@ export default async function HomePage({ searchParams }: Props) {
         <div className="overlay" />
       </section>
 
-      {/* Öne çıkan ilanlar */}
-      <section className="flat-section flat-recommended">
+      {/* Recommended For You */}
+      <RecommendedTabs
+        types={recommendedTypes}
+        items={recommended.map((p) => ({ id: p.id, type: p.propertyType, node: <HlPropertyCard property={p} crmOrigin={crmOrigin} /> }))}
+      />
+
+      {/* Our Location For You */}
+      {locations.length ? <LocationsSwiper locations={locations} /> : null}
+
+      {/* What We Do? */}
+      <section className="flat-section">
         <div className="container">
           <div className="box-title text-center">
-            <div className="text-subtitle text-primary">Güncel portföy</div>
-            <h2 className="mt-4 title h3">Yeni Eklenen İlanlar</h2>
+            <div className="text-subtitle text-primary">Hizmetlerimiz</div>
+            <h3 className="mt-4 title">Size Nasıl Yardımcı Oluyoruz?</h3>
           </div>
-          <div className="flat-tab-recommended">
-            <ul className="nav-tab-recommended justify-content-md-center">
-              {[
-                ['/ilan', `Tümü (${data.total})`],
-                ['/ilan?kind=sale', `Satılık (${data.saleCount})`],
-                ['/ilan?kind=rent', `Kiralık (${data.rentCount})`],
-              ].map(([href, label]) => (
-                <li className="nav-tab-item" key={href}>
-                  <Link href={href} className="nav-link-item">
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="row">
-              {data.latest.map((p) => (
-                <div key={p.id} className="col-xl-4 col-lg-6 col-md-6">
-                  <HlPropertyCard property={p} crmOrigin={crmOrigin} />
+          <div className="tf-grid-layout md-col-3">
+            {SERVICES.map((s) => (
+              <div key={s.title} className="box-service">
+                <div className="image">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img alt={s.title} src={s.image} width={204} height={182} loading="lazy" className="nw-hl-service-img" />
                 </div>
-              ))}
-            </div>
-            <div className="text-center">
-              <Link href="/ilan" className="tf-btn btn-view primary size-1 hover-btn-view">
-                Tüm İlanları Gör <span className="icon icon-arrow-right2" />
-              </Link>
-            </div>
+                <div className="content">
+                  <h5 className="title">{s.title}</h5>
+                  <p className="description">{s.text}</p>
+                  <Link href={s.href} className="tf-btn btn-line">
+                    {s.cta} <span className="icon icon-arrow-right2" />
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* İlçeler */}
-      {data.districts.length ? (
-        <section className="flat-location px-10 nw-hl-locations">
-          <div className="box-title text-center">
-            <div className="text-subtitle text-primary">Bölgeler</div>
-            <h2 className="mt-4 title h3">İlçelere Göre İlanlar</h2>
-          </div>
-          <div className="container">
-            <div className="row g-3 justify-content-center">
-              {data.districts.map((d) => {
-                const img = toCrmAbsoluteMediaUrl(crmOrigin, d.image)
-                return (
-                  <div className="col-xl-3 col-md-4 col-sm-6" key={d.name}>
-                    <Link href={`/ilan?district=${encodeURIComponent(d.name)}`} className="box-location">
-                      <div className="image img-style">
-                        {img ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={img} alt={`${d.name} ilanları`} loading="lazy" width={400} height={420} />
-                        ) : (
-                          <div className="nw-hl-noimage">{d.name}</div>
-                        )}
-                      </div>
-                      <div className="content">
-                        <div className="inner-left">
-                          <span className="sub-title fw-6">{d.count} ilan</span>
-                          <h6 className="title text-line-clamp-1 link">{d.name}</h6>
-                        </div>
-                        <span className="box-icon line w-44 round">
-                          <i className="icon icon-arrow-right2" />
-                        </span>
-                      </div>
-                    </Link>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Neden biz */}
+      {/* Why Choose */}
       <section className="mx-5 bg-primary-new radius-30 nw-hl-benefit">
         <div className="flat-img-with-text">
           <div className="content-left">
@@ -183,11 +175,11 @@ export default async function HomePage({ searchParams }: Props) {
           </div>
           <div className="content-right">
             <div className="box-title">
-              <div className="text-subtitle text-primary">Neden biz?</div>
-              <h2 className="title mt-4 h3">Neden New World Emlak</h2>
+              <div className="text-subtitle text-primary">Neden Biz?</div>
+              <h3 className="title mt-4">Neden New World Emlak</h3>
               <p className="desc text-variant-1">
-                Ev almak, satmak ya da kiralamak hayatınızın en önemli kararlarından biri. Bu süreci deneyimli bir ekiple, şeffaf ve güvenli
-                şekilde yürütüyoruz.
+                Ev almak, satmak ya da kiralamak hayatınızın en önemli kararlarından biri. Bu süreci deneyimli bir ekiple, şeffaf ve güvenli şekilde
+                yürütüyoruz.
               </p>
             </div>
             <div className="flat-service">
@@ -207,25 +199,40 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
       </section>
 
+      {/* Best Property Value */}
+      {featured.length ? (
+        <section className="flat-section">
+          <div className="container">
+            <div className="box-title">
+              <div className="text-center">
+                <div className="text-subtitle text-primary">Öne Çıkanlar</div>
+                <h3 className="title mt-4">Öne Çıkan Konut İlanları</h3>
+              </div>
+            </div>
+            <div className="tf-layout-mobile-md xl-col-3 md-col-2">
+              {featured.map((p) => (
+                <div key={p.id}>
+                  <HlPropertyCard property={p} crmOrigin={crmOrigin} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* İletişim çağrısı */}
-      <section className="flat-section nw-hl-cta">
+      <section className="flat-section pt-0 nw-hl-cta">
         <div className="container">
           <div className="nw-hl-cta-box">
             <div>
-              <h2 className="h3 text-white mb-2">Aradığınız evi bulamadınız mı?</h2>
-              <p className="text-white mb-0 opacity-75">
-                Bütçenizi ve beklentinizi söyleyin, portföyümüzde ve bölgede size uygun ilanları biz bulalım.
-              </p>
+              <h3 className="text-white mb-2">Aradığınız evi bulamadınız mı?</h3>
+              <p className="text-white mb-0 opacity-75">Bütçenizi ve beklentinizi söyleyin, portföyümüzde ve bölgede size uygun ilanları biz bulalım.</p>
             </div>
             <div className="d-flex flex-wrap gap-2">
               <a href={`tel:${contactPhoneTel}`} className="tf-btn primary">
                 <span className="icon icon-phone2 me-1" /> {contactPhoneDisplay}
               </a>
-              <a
-                href={whatsappHref('Merhaba, aradığım kriterlerde bir ev arıyorum.')}
-                className="tf-btn btn-line nw-hl-cta-wa"
-                target="_blank"
-                rel="noopener noreferrer">
+              <a href={whatsappHref('Merhaba, aradığım kriterlerde bir ev arıyorum.')} className="tf-btn btn-line nw-hl-cta-wa" target="_blank" rel="noopener noreferrer">
                 WhatsApp&apos;tan yazın
               </a>
             </div>

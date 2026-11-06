@@ -5,12 +5,13 @@ import type { PublicListingCard } from '@/lib/publicProperty'
 import { whatsappHref } from '@/lib/site'
 import { absoluteUrl } from '@/lib/seo'
 
-type Props = { property: PublicListingCard; crmOrigin: string }
+type Props = { property: PublicListingCard; crmOrigin: string; variant?: 'grid' | 'list' }
 
 const area = (n: number | null) => (n != null && Number.isFinite(n) ? `${Math.round(n).toLocaleString('tr-TR')} m²` : null)
 
 /** Homelengo ilan kartı. Fiyat gösterilmez; yerine WhatsApp ile "Fiyat sorun". */
-export default function HlPropertyCard({ property: p, crmOrigin }: Props) {
+export default function HlPropertyCard({ property: p, crmOrigin, variant = 'grid' }: Props) {
+  const list = variant === 'list'
   const href = `/ilan/${p.id}`
   const image = toCrmAbsoluteMediaUrl(crmOrigin, p.mainimage || p.images[0]?.url)
   const location = [p.neighborhood, p.district, p.city].filter(Boolean).slice(0, 2).join(', ') || 'Konya'
@@ -19,13 +20,13 @@ export default function HlPropertyCard({ property: p, crmOrigin }: Props) {
   const ask = whatsappHref(`Merhaba, "${p.title}" ilanının fiyatını öğrenmek istiyorum. ${absoluteUrl(href)}`)
 
   return (
-    <div className="homelengo-box">
+    <div className={list ? 'homelengo-box list-style-1 list-style-2 line' : 'homelengo-box'}>
       <div className="archive-top">
         <Link href={href} className="images-group">
           <div className="images-style">
             {image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={image} alt={p.title} width={615} height={405} loading="lazy" />
+              <img src={image} alt={p.title} width={list ? 344 : 615} height={list ? 315 : 405} loading="lazy" />
             ) : (
               <div className="nw-hl-noimage">Fotoğraf yakında</div>
             )}
@@ -36,10 +37,12 @@ export default function HlPropertyCard({ property: p, crmOrigin }: Props) {
               {p.propertyType ? <li className="flag-tag style-1">{p.propertyType}</li> : null}
             </ul>
           </div>
-          <div className="bottom">
-            <span className="icon icon-mapPin me-1" aria-hidden />
-            {location}
-          </div>
+          {list ? null : (
+            <div className="bottom">
+              <span className="icon icon-mapPin me-1" aria-hidden />
+              {location}
+            </div>
+          )}
         </Link>
       </div>
       <div className="archive-bottom">
@@ -71,11 +74,23 @@ export default function HlPropertyCard({ property: p, crmOrigin }: Props) {
               </li>
             ) : null}
           </ul>
+          {list ? (
+            <div className="location">
+              <span className="icon icon-mapPin" aria-hidden />
+              <span className="text-line-clamp-1">{location}</span>
+            </div>
+          ) : null}
         </div>
         <div className="content-bottom">
-          <span className="text-variant-1 caption-1">İlan No: {p.id.slice(-6).toUpperCase()}</span>
-          <a href={ask} target="_blank" rel="noopener noreferrer" className="tf-btn btn-line nw-hl-ask">
-            Fiyat sorun
+          <div className="d-flex gap-8 align-items-center">
+            <div className="avatar avt-40 round nw-hl-card-avatar">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img alt="New World Emlak" src="/images/logo.png" width={34} height={34} />
+            </div>
+            <span>New World Emlak</span>
+          </div>
+          <a href={ask} target="_blank" rel="noopener noreferrer" className="nw-hl-ask-price" title="WhatsApp ile fiyat sorun">
+            <h6 className="price">Fiyat Sorunuz</h6>
           </a>
         </div>
       </div>

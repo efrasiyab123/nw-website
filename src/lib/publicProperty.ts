@@ -83,7 +83,7 @@ export async function getPublicPropertyById(id: string): Promise<PublicPropertyD
   return { ...rest, ...publicExtra(extra) }
 }
 
-const LIST_PAGE_SIZE = 24
+const LIST_PAGE_SIZE = 12
 const MAX_LIST_OFFSET = 10_000
 
 // Fiyat bilinçli olarak seçilmez: web sitesinde fiyat gösterilmez.
@@ -126,9 +126,19 @@ export async function getListingFilterOptions(): Promise<ListingFilterOptions> {
   return { propertyTypes }
 }
 
+export type ListingSort = '' | 'old' | 'area_desc' | 'area_asc'
+
+const SORT_ORDER: Record<ListingSort, Prisma.PropertyOrderByWithRelationInput[]> = {
+  '': [{ createdAt: 'desc' }],
+  old: [{ createdAt: 'asc' }],
+  area_desc: [{ sqftGross: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+  area_asc: [{ sqftGross: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+}
+
 export async function listPublicPropertiesPage(
   page: number,
   filters: ParsedListingFilters,
+  opts: { pageSize?: number; sort?: ListingSort } = {},
 ): Promise<{
   items: PublicListingCard[]
   total: number
@@ -136,7 +146,7 @@ export async function listPublicPropertiesPage(
   pageSize: number
   totalPages: number
 }> {
-  const pageSize = LIST_PAGE_SIZE
+  const pageSize = opts.pageSize && [8, 12, 24].includes(opts.pageSize) ? opts.pageSize : LIST_PAGE_SIZE
   const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1
   const where = buildPublicListingWhere(filters)
 
@@ -151,7 +161,7 @@ export async function listPublicPropertiesPage(
 
   const items = await getPrisma().property.findMany({
     where,
-    orderBy: { createdAt: 'desc' },
+    orderBy: SORT_ORDER[opts.sort ?? ''] ?? SORT_ORDER[''],
     skip,
     take: pageSize,
     select: listSelect,
@@ -266,4 +276,9 @@ export async function listPublicDistricts(): Promise<string[]> {
     orderBy: { district: 'asc' },
   })
   return rows.map((r) => r.district).filter((d): d is string => !!d?.trim())
+}
+
+/** Yan paneldeki "Son eklenen ilanlar" listesi. */
+export async function listLatestPublicProperties(limit = 5): Promise<PublicListingCard[]> {
+  return getPrisma().property.findMany({ where: baseListWhere, orderBy: { createdAt: 'desc' }, take: limit, select: listSelect })
 }

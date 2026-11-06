@@ -126,14 +126,7 @@ body.body {
   justify-content: center;
   gap: 4px;
 }
-.box-title-listing {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 24px;
-}
+
 .nw-hl-chip {
   display: inline-flex;
   padding: 4px 12px;
@@ -149,28 +142,9 @@ body.body {
   border: 1px dashed #e4e4e4;
   border-radius: 16px;
 }
-.wd-navigation {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  padding: 0;
-  list-style: none;
-}
-.wd-navigation .nav-item {
-  display: inline-flex;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #e4e4e4;
-  font-weight: 600;
-}
-.wd-navigation .nav-item.active {
-  background: #1563df;
-  border-color: #1563df;
-  color: #fff;
-}
+
+
+
 
 /* Detay */
 .nw-hl-detail-head .breadcrumb {
@@ -251,4 +225,65 @@ body.body {
 /* İlçe bölümü ile alttaki bölüm arasında nefes payı */
 .nw-hl-locations {
   padding-bottom: 80px;
+}
+
+/* Danışman kartı: kişi fotoğrafı yokken ofis logosu */
+.nw-hl-agent-avatar {
+  background: #fff;
+  border: 1px solid #e4e4e4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.nw-hl-agent-avatar img {
+  width: 84%;
+  height: auto;
+  object-fit: contain;
+}
+/* Galeri görselleri şablondaki gibi dikey kırpılır */
+.flat-slider-detail-v1 .box-img-detail img {
+  width: 100%;
+  aspect-ratio: 627 / 694;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+/* Kart altı: avatar yerine ofis logosu, fiyat yerine "Fiyat Sorunuz" */
+.nw-hl-card-avatar {
+  background: #fff;
+  border: 1px solid #e4e4e4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.nw-hl-card-avatar img,
+.nw-hl-agent-avatar img {
+  width: 86% !important;
+  height: auto !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+}
+.nw-hl-ask-price .price {
+  color: #1563df;
+  margin: 0;
+}
+.nw-hl-ask-price:hover .price {
+  text-decoration: underline;
+}
+.homelengo-box.list-style-1 .location .icon {
+  margin-right: 4px;
+}
+
+/* Hizmet kutularında şablon illüstrasyonu yerine fotoğraf */
+.box-service .image .nw-hl-service-img {
+  width: 204px;
+  height: 182px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+/* Başlıktaki değişen kelime beyaz ve hero ortalı kalsın */
+.nw-hl-hero .title-large .tf-text {
+  color: #fff;
 }

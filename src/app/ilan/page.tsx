@@ -1,48 +1,59 @@
 import Link from 'next/link'
 import HlPropertyCard from '@/components/hl/HlPropertyCard'
-import { getCrmPublicOriginOrNull } from '@/lib/crmMedia'
+import LeatestProperties from '@/components/homelengo/property-details/LeatestProperties'
+import FilterSidebar from '@/components/homelengo/listing/FilterSidebar'
+import ListToolbarSelects from '@/components/homelengo/listing/ListToolbarSelects'
+import ViewToggle from '@/components/homelengo/listing/ViewToggle'
+import { getCrmPublicOriginOrNull, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
 import { dbErrorHint } from '@/lib/dbErrorHint'
+import { buildListingsHref, clearFilterKey, describeActiveFilters, filtersToSearchParams, parseListingFilters } from '@/lib/listingFilters'
 import {
-  LISTING_CURRENCIES,
-  areaPresets,
-  bedroomOptions,
-  buildListingsHref,
-  clearFilterKey,
-  describeActiveFilters,
-  parseListingFilters,
-} from '@/lib/listingFilters'
-import { getListingFilterOptions, listPublicDistricts, listPublicPropertiesPage } from '@/lib/publicProperty'
+  getListingFilterOptions,
+  listLatestPublicProperties,
+  listPublicDistricts,
+  listPublicPropertiesPage,
+  type ListingSort,
+} from '@/lib/publicProperty'
 import { createPageMetadata } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
   title: 'Satılık ve kiralık ilanlar',
-  description: 'Konya\'da satılık ve kiralık daire, arsa, villa ve işyeri ilanları. Tür, ilçe, oda sayısı ve m²\'ye göre filtreleyin.',
+  description: "Konya'da satılık ve kiralık daire, arsa, villa ve işyeri ilanları. Tür, ilçe, oda sayısı ve m²'ye göre filtreleyin.",
   path: '/ilan',
   keywords: ['Konya ilanlar', 'satılık daire Konya', 'kiralık daire Konya', 'Konya arsa'],
 })
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? ''
+
+/** Homelengo "Property Listing" (sidebar grid) sayfası, CRM verisiyle. */
 export default async function ListingsPage({ searchParams }: Props) {
   const sp = await searchParams
   const filters = parseListingFilters(sp)
-  const rawPage = Number.parseInt(typeof sp.page === 'string' ? sp.page : '1', 10)
+  const view = one(sp.view) === 'list' ? 'list' : 'grid'
+  const sort = (['old', 'area_desc', 'area_asc'].includes(one(sp.sort)) ? one(sp.sort) : '') as ListingSort
+  const per = [8, 12, 24].includes(Number(one(sp.per))) ? Number(one(sp.per)) : 12
+  const rawPage = Number.parseInt(one(sp.page) || '1', 10)
   const crmOrigin = getCrmPublicOriginOrNull() ?? 'https://crm.newworldemlak.com.tr'
 
   let data: Awaited<ReturnType<typeof listPublicPropertiesPage>>
   let propertyTypes: string[] = []
   let districts: string[] = []
+  let latest: Awaited<ReturnType<typeof listLatestPublicProperties>> = []
   try {
-    const [page, options, districtList] = await Promise.all([
-      listPublicPropertiesPage(Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1, filters),
+    const [page, options, districtList, latestList] = await Promise.all([
+      listPublicPropertiesPage(Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1, filters, { pageSize: per, sort }),
       getListingFilterOptions(),
       listPublicDistricts(),
+      listLatestPublicProperties(5),
     ])
     data = page
     propertyTypes = options.propertyTypes
     districts = districtList
+    latest = latestList
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Veritabanına bağlanılamadı.'
     return (
@@ -56,173 +67,132 @@ export default async function ListingsPage({ searchParams }: Props) {
     )
   }
 
+  // Görünüm / sıralama / sayfa boyutu filtrelerle birlikte URL'de taşınır.
+  const baseQuery = filtersToSearchParams(filters)
+  if (sort) baseQuery.set('sort', sort)
+  if (per !== 12) baseQuery.set('per', String(per))
+  const withParams = (extra: Record<string, string | null>) => {
+    const p = new URLSearchParams(baseQuery)
+    if (view === 'list') p.set('view', 'list')
+    for (const [k, v] of Object.entries(extra)) {
+      if (v == null) p.delete(k)
+      else p.set(k, v)
+    }
+    const s = p.toString()
+    return s ? `/ilan?${s}` : '/ilan'
+  }
+  const pageHref = (n: number) => withParams({ page: n > 1 ? String(n) : null })
+  const toolbarQuery = new URLSearchParams(baseQuery)
+  if (view === 'list') toolbarQuery.set('view', 'list')
+
   const chips = describeActiveFilters(filters)
-  const heading = filters.kind === 'sale' ? 'Satılık İlanlar' : filters.kind === 'rent' ? 'Kiralık İlanlar' : 'Tüm İlanlar'
+  const heading = filters.kind === 'sale' ? 'Satılık İlanlar' : filters.kind === 'rent' ? 'Kiralık İlanlar' : 'İlan Listesi'
+  const latestItems = latest.map((s) => ({
+    id: s.id,
+    title: s.title,
+    image: toCrmAbsoluteMediaUrl(crmOrigin, s.mainimage || s.images[0]?.url),
+    rooms: s.rooms || (s.bedrooms != null ? String(s.bedrooms) : null),
+    size: s.sqftNet || s.sqftGross ? `${Math.round((s.sqftNet || s.sqftGross) as number).toLocaleString('tr-TR')} m²` : null,
+    location: [s.district, s.city].filter(Boolean).join(', '),
+  }))
+  const pages = Array.from({ length: data.totalPages }, (_, i) => i + 1)
 
   return (
-    <>
-      <section className="nw-hl-pagetitle">
-        <div className="container">
-          <ul className="breadcrumb">
-            <li>
-              <Link href="/">Ana Sayfa</Link>
-            </li>
-            <li>/ {heading}</li>
-          </ul>
-          <h1 className="text-center h2">{heading}</h1>
+    <section className="flat-section flat-recommended flat-sidebar">
+      <div className="container">
+        <div className="box-title-listing">
+          <div className="box-left">
+            <h1 className="fw-8 h3">{heading}</h1>
+            <p className="text">Şu anda {data.total} ilan listeleniyor.</p>
+          </div>
+          <div className="box-filter-tab">
+            <ViewToggle gridHref={withParams({ view: null, page: null })} listHref={withParams({ view: 'list', page: null })} view={view} />
+            <ListToolbarSelects query={toolbarQuery.toString()} per={per} sort={sort} />
+          </div>
         </div>
-      </section>
-
-      <section className="flat-section flat-recommended flat-sidebar nw-hl-listing">
-        <div className="container">
-          <div className="row">
-            <div className="col-xl-4 col-lg-5">
-              <div className="widget-sidebar fixed-sidebar">
-                <div className="flat-tab flat-tab-form widget-filter-search widget-box">
-                  <div className="h7 title fw-7 mb-3">İlan Ara</div>
-                  <form action="/ilan" method="get" className="nw-hl-filter">
-                    <div className="form-style mb-3">
-                      <label className="form-label small fw-6">İlan türü</label>
-                      <select name="kind" className="form-select nw-hl-select" defaultValue={filters.kind}>
-                        <option value="">Tümü</option>
-                        <option value="sale">Satılık</option>
-                        <option value="rent">Kiralık</option>
-                      </select>
-                    </div>
-                    <div className="form-style mb-3">
-                      <label className="form-label small fw-6">Anahtar kelime</label>
-                      <input type="text" name="q" className="form-control" placeholder="Başlık, mahalle, ilçe…" defaultValue={filters.q} maxLength={120} />
-                    </div>
-                    <div className="row g-2 mb-3">
-                      <div className="col-6">
-                        <label className="form-label small fw-6">Tip</label>
-                        <select name="propertyType" className="form-select nw-hl-select" defaultValue={filters.propertyType}>
-                          <option value="">Tümü</option>
-                          {propertyTypes.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="col-6">
-                        <label className="form-label small fw-6">İlçe</label>
-                        <select name="district" className="form-select nw-hl-select" defaultValue={filters.district}>
-                          <option value="">Tümü</option>
-                          {districts.map((d) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <div className="row g-2 mb-3">
-                      <div className="col-6">
-                        <label className="form-label small fw-6">Oda</label>
-                        <select name="beds" className="form-select nw-hl-select" defaultValue={filters.minBedrooms ?? ''}>
-                          <option value="">Farketmez</option>
-                          {bedroomOptions.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="col-6">
-                        <label className="form-label small fw-6">Alan</label>
-                        <select name="area" className="form-select nw-hl-select" defaultValue={filters.minAreaM2 ?? ''}>
-                          <option value="">Farketmez</option>
-                          {areaPresets.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <label className="form-label small fw-6">Fiyat aralığı (yalnızca arama için)</label>
-                    <div className="row g-2 mb-3">
-                      <div className="col-4">
-                        <select name="cur" className="form-select nw-hl-select" defaultValue={filters.cur} aria-label="Para birimi">
-                          {LISTING_CURRENCIES.map((c) => (
-                            <option key={c.value} value={c.value}>
-                              {c.symbol} {c.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="col-4">
-                        <input type="number" name="min" min={0} className="form-control" placeholder="En az" defaultValue={filters.minPrice ?? ''} />
-                      </div>
-                      <div className="col-4">
-                        <input type="number" name="max" min={0} className="form-control" placeholder="En çok" defaultValue={filters.maxPrice ?? ''} />
-                      </div>
-                    </div>
-                    <button type="submit" className="tf-btn primary w-100">
-                      Ara <i className="icon icon-search ms-1" />
-                    </button>
-                    {chips.length ? (
-                      <Link href="/ilan" className="d-block text-center mt-3 small">
-                        Filtreleri temizle
-                      </Link>
-                    ) : null}
-                  </form>
+        <div className="row">
+          <div className="col-xl-4 col-lg-5">
+            <div className="widget-sidebar fixed-sidebar">
+              <FilterSidebar
+                initial={{
+                  kind: filters.kind,
+                  q: filters.q,
+                  propertyType: filters.propertyType,
+                  district: filters.district,
+                  beds: filters.minBedrooms != null ? String(filters.minBedrooms) : '',
+                  min: filters.minPrice,
+                  max: filters.maxPrice,
+                  cur: filters.cur,
+                  area: filters.minAreaM2,
+                  areaMax: filters.maxAreaM2,
+                  view,
+                  sort,
+                }}
+                propertyTypes={propertyTypes}
+                districts={districts}
+              />
+              {latestItems.length ? (
+                <div className="widget-box box-latest-property">
+                  <LeatestProperties items={latestItems} title="Son Eklenen İlanlar" />
                 </div>
-              </div>
-            </div>
-
-            <div className="col-xl-8 col-lg-7 flat-animate-tab">
-              <div className="box-title-listing">
-                <div className="box-left">
-                  <p className="text-variant-1 mb-0">
-                    <strong className="text-dark">{data.total}</strong> ilan bulundu
-                  </p>
-                </div>
-                {chips.length ? (
-                  <div className="d-flex flex-wrap gap-2">
-                    {chips.map((c) => (
-                      <Link key={c.key} href={buildListingsHref(1, clearFilterKey(filters, c.key))} className="nw-hl-chip" title="Filtreyi kaldır">
-                        {c.label} ×
-                      </Link>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-
-              {data.items.length ? (
-                <div className="row">
-                  {data.items.map((p) => (
-                    <div key={p.id} className="col-md-6">
-                      <HlPropertyCard property={p} crmOrigin={crmOrigin} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="nw-hl-empty">
-                  <h5>Bu kriterlere uygun ilan bulunamadı</h5>
-                  <p className="text-variant-1">Filtreleri genişletin ya da bize ulaşın; aradığınız evi sizin için bulalım.</p>
-                  <Link href="/ilan" className="tf-btn primary">
-                    Tüm ilanlar
-                  </Link>
-                </div>
-              )}
-
-              {data.totalPages > 1 ? (
-                <ul className="wd-navigation">
-                  {Array.from({ length: data.totalPages }, (_, i) => i + 1).map((n) => (
-                    <li key={n}>
-                      <Link href={buildListingsHref(n, filters)} className={`nav-item ${n === data.page ? 'active' : ''}`}>
-                        {n}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
               ) : null}
             </div>
           </div>
+          <div className="col-xl-8 col-lg-7 flat-animate-tab">
+            {chips.length ? (
+              <div className="d-flex flex-wrap gap-2 mb-20">
+                {chips.map((c) => (
+                  <Link key={c.key} href={buildListingsHref(1, clearFilterKey(filters, c.key))} className="nw-hl-chip" title="Filtreyi kaldır">
+                    {c.label} ×
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+            <div className="tab-content">
+              <div className="tab-pane active show" role="tabpanel">
+                {data.items.length ? (
+                  <div className="row">
+                    {data.items.map((p) => (
+                      <div key={p.id} className={view === 'list' ? 'col-md-12' : 'col-md-6'}>
+                        <HlPropertyCard property={p} crmOrigin={crmOrigin} variant={view} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="nw-hl-empty">
+                    <h5>Bu kriterlere uygun ilan bulunamadı</h5>
+                    <p className="text-variant-1">Filtreleri genişletin ya da bize ulaşın; aradığınız evi sizin için bulalım.</p>
+                    <Link href="/ilan" className="tf-btn primary">
+                      Tüm ilanlar
+                    </Link>
+                  </div>
+                )}
+                {data.totalPages > 1 ? (
+                  <ul className="wd-navigation mt-20">
+                    <li>
+                      <Link href={pageHref(Math.max(1, data.page - 1))} className="nav-item" aria-label="Önceki sayfa">
+                        <i className="icon icon-arr-l" />
+                      </Link>
+                    </li>
+                    {pages.map((n) => (
+                      <li key={n}>
+                        <Link href={pageHref(n)} className={`nav-item ${n === data.page ? 'active' : ''}`}>
+                          {n}
+                        </Link>
+                      </li>
+                    ))}
+                    <li>
+                      <Link href={pageHref(Math.min(data.totalPages, data.page + 1))} className="nav-item" aria-label="Sonraki sayfa">
+                        <i className="icon icon-arr-r" />
+                      </Link>
+                    </li>
+                  </ul>
+                ) : null}
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   )
 }

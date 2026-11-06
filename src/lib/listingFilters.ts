@@ -16,6 +16,7 @@ export type ParsedListingFilters = {
   maxPrice?: number
   minBedrooms?: number
   minAreaM2?: number
+  maxAreaM2?: number
   q: string
   /** Fiyat aralığının para birimi; ilan hangi para birimiyle girildiyse onunla eşleşir. */
   cur: ListingCurrency
@@ -103,6 +104,7 @@ export function parseListingFilters(sp: Record<string, string | string[] | undef
 
   const minBedrooms = parsePositiveInt(g('beds'))
   const minAreaM2 = parsePositiveInt(g('area'))
+  const maxAreaM2 = parsePositiveInt(g('areaMax'))
 
   return {
     kind,
@@ -111,6 +113,7 @@ export function parseListingFilters(sp: Record<string, string | string[] | undef
     maxPrice,
     minBedrooms: minBedrooms != null && minBedrooms > 0 ? minBedrooms : undefined,
     minAreaM2: minAreaM2 != null && minAreaM2 > 0 ? minAreaM2 : undefined,
+    maxAreaM2: maxAreaM2 != null && maxAreaM2 > 0 ? maxAreaM2 : undefined,
     q: (g('q') ?? '').trim().slice(0, 120),
     cur: (LISTING_CURRENCIES.some((c) => c.value === (g('cur') ?? '').toUpperCase()) ? (g('cur') as string).toUpperCase() : 'TRY') as ListingCurrency,
     district: (g('district') ?? '').trim().slice(0, 60),
@@ -125,6 +128,7 @@ export function filtersToSearchParams(f: ParsedListingFilters): URLSearchParams 
   if (f.maxPrice != null) p.set('max', String(f.maxPrice))
   if (f.minBedrooms != null) p.set('beds', String(f.minBedrooms))
   if (f.minAreaM2 != null) p.set('area', String(f.minAreaM2))
+  if (f.maxAreaM2 != null) p.set('areaMax', String(f.maxAreaM2))
   if (f.q) p.set('q', f.q)
   if (f.cur !== 'TRY' && (f.minPrice != null || f.maxPrice != null)) p.set('cur', f.cur)
   if (f.district) p.set('district', f.district)
@@ -193,6 +197,7 @@ export function describeActiveFilters(f: ParsedListingFilters): { key: keyof Par
   }
   if (f.minBedrooms != null) chips.push({ key: 'minBedrooms', label: `${f.minBedrooms}+ oda` })
   if (f.minAreaM2 != null) chips.push({ key: 'minAreaM2', label: `${f.minAreaM2}+ m²` })
+  if (f.maxAreaM2 != null) chips.push({ key: 'maxAreaM2', label: `en çok ${f.maxAreaM2} m²` })
   if (f.q) chips.push({ key: 'q', label: `“${f.q}”` })
   if (f.district) chips.push({ key: 'district', label: f.district })
   return chips
@@ -261,6 +266,11 @@ export function buildPublicListingWhere(f: ParsedListingFilters): Prisma.Propert
   if (f.minAreaM2 != null) {
     parts.push({
       OR: [{ sqftNet: { gte: f.minAreaM2 } }, { sqftGross: { gte: f.minAreaM2 } }],
+    })
+  }
+  if (f.maxAreaM2 != null) {
+    parts.push({
+      OR: [{ sqftNet: { lte: f.maxAreaM2 } }, { AND: [{ sqftNet: null }, { sqftGross: { lte: f.maxAreaM2 } }] }],
     })
   }
   if (f.q) {
