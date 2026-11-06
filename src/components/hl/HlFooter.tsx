@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { contactEmail, contactPhoneDisplay, contactPhoneTel, officeHours, officeLocation, siteName } from '@/lib/site'
+import { contactEmail, contactPhoneDisplay, contactPhoneTel, officeHours, officeLocation, siteName, whatsappHref } from '@/lib/site'
 
 const listingLinks = [
   { href: '/ilan', label: 'Tüm ilanlar' },
@@ -31,7 +31,36 @@ export default function HlFooter() {
               </Link>
             </div>
             <div className="wd-social">
-              <span className="text-white">Konya&apos;da güvenilir gayrimenkul danışmanlığı</span>
+              <span>Bize ulaşın:</span>
+              <ul className="list-social d-flex align-items-center">
+                <li>
+                  <a href={`tel:${contactPhoneTel}`} className="box-icon w-40 social" aria-label="Telefon">
+                    <i className="icon icon-phone2" />
+                  </a>
+                </li>
+                <li>
+                  <a href={whatsappHref('Merhaba, bilgi almak istiyorum.')} target="_blank" rel="noopener noreferrer" className="box-icon w-40 social" aria-label="WhatsApp">
+                    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 21l1.65-3.8A9 9 0 1 1 7.8 20.3L3 21z" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
+                    </svg>
+                  </a>
+                </li>
+                <li>
+                  <a href={`mailto:${contactEmail}`} className="box-icon w-40 social" aria-label="E-posta">
+                    <i className="icon icon-mail" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${officeLocation.lat},${officeLocation.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="box-icon w-40 social"
+                    aria-label="Ofis konumu">
+                    <i className="icon icon-mapPinLine" />
+                  </a>
+                </li>
+              </ul>
             </div>
           </div>
         </div>

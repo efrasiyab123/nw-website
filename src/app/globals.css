@@ -9,10 +9,7 @@
   --nw-accent-soft: rgba(13, 148, 136, 0.12);
   --nw-card-shadow: 0 0.25rem 1rem rgba(15, 23, 42, 0.06);
   --nw-card-shadow-hover: 0 0.85rem 2.25rem rgba(15, 23, 42, 0.12);
-  --bs-primary: #0c4a6e;
-  --bs-primary-rgb: 12, 74, 110;
-  --bs-link-color: #075985;
-  --bs-link-hover-color: #0c4a6e;
+  /* Bootstrap ana rengi Homelengo şablonundan gelir (#1563df); burada ezilmez. */
 }
 
 html {
@@ -22,8 +19,6 @@ html {
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
-  color: var(--nw-ink);
-  background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 48%, #f1f5f9 100%);
   min-height: 100dvh;
 }
 

@@ -1,6 +1,7 @@
 import ContactSeller from '@/components/homelengo/property-details/ContactSeller'
 import Description from '@/components/homelengo/property-details/Description'
 import Explore from '@/components/homelengo/property-details/Explore'
+import FilterSidebar from '@/components/homelengo/listing/FilterSidebar'
 import Nearby from '@/components/homelengo/property-details/Nearby'
 import Details from '@/components/homelengo/property-details/Details'
 import DetailsTitle1 from '@/components/homelengo/property-details/DetailsTitle1'
@@ -25,6 +26,7 @@ type Props = {
   floorPlanUrl?: string | null
   similarListings: PublicListingCard[]
   crmOrigin: string
+  searchOptions: { propertyTypes: string[]; districts: string[] }
 }
 
 const area = (m2: number | null | undefined) =>
@@ -48,7 +50,7 @@ function videoSource(url: string): { kind: 'youtube' | 'file' | 'link'; src: str
 }
 
 /** Homelengo "Property Details 01" sayfası, CRM verisiyle. */
-export default function ListingDetailView({ property: p, imageUrls, promoVideoUrl, floorPlanUrl, similarListings, crmOrigin }: Props) {
+export default function ListingDetailView({ property: p, imageUrls, promoVideoUrl, floorPlanUrl, similarListings, crmOrigin, searchOptions }: Props) {
   const location = [p.neighborhood, p.district, p.city].filter(Boolean).join(', ') || 'Konya'
   const kind = formatListingKindLabel(p.type)
   const listingNo = p.id.slice(-6).toUpperCase()
@@ -164,6 +166,8 @@ export default function ListingDetailView({ property: p, imageUrls, promoVideoUr
                     listingUrl={listingUrl}
                   />
                 </div>
+                {/* Şablondaki gibi iletişim kutusunun altında ilan arama kutusu */}
+                <FilterSidebar initial={{}} propertyTypes={searchOptions.propertyTypes} districts={searchOptions.districts} />
                 <div className="widget-box single-property-whychoose">
                   <WhyChoose />
                 </div>

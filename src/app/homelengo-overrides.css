@@ -35,22 +35,7 @@ body.body {
   padding: 0 clamp(0px, 20vw, 330px);
 }
 
-/* Menü tek satıra sığsın */
-.main-header .main-menu .navigation > li {
-  padding-right: 28px;
-  white-space: nowrap;
-}
-.main-header .inner-header-right .tf-btn {
-  white-space: nowrap;
-}
-@media (max-width: 1599.98px) {
-  .main-header .main-menu .navigation > li {
-    padding-right: 18px;
-  }
-  .main-header .header-account .btn-line {
-    display: none;
-  }
-}
+
 
 /* Yerel select'ler şablonun nice-select görünümüne yaklaşsın */
 .nw-hl-select {

@@ -5,7 +5,7 @@ import JsonLd from '@/components/seo/JsonLd'
 import { getCrmPublicOriginOrNull, resolveGalleryAbsoluteUrls, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
 import { breadcrumbJsonLd } from '@/lib/jsonLd'
 import { formatListingKindLabel } from '@/lib/listingLabels'
-import { getPublicPropertyById, listSimilarProperties } from '@/lib/publicProperty'
+import { getListingFilterOptions, getPublicPropertyById, listPublicDistricts, listSimilarProperties, orderedGalleryRefs } from '@/lib/publicProperty'
 import { absoluteUrl, createPageMetadata } from '@/lib/seo'
 import ListingDetailView from './components/ListingDetailView'
 
@@ -79,18 +79,20 @@ export default async function ListingDetailPage({ params }: Props) {
     )
   }
 
-  const imageRefs = [property.mainimage, ...property.images.map((img) => img.url)]
+  const imageRefs = orderedGalleryRefs(property)
   const imageUrls = resolveGalleryAbsoluteUrls(crmOrigin, imageRefs)
   const promoVideoUrl = toCrmAbsoluteMediaUrl(crmOrigin, property.promoVideo)
   const loc = [property.district, property.city].filter(Boolean).join(', ')
 
-  const [similarListings] = await Promise.all([
+  const [similarListings, filterOptions, districts] = await Promise.all([
     listSimilarProperties(property.id, {
       type: property.type,
       propertyType: property.propertyType,
       city: property.city,
       district: property.district,
     }),
+    getListingFilterOptions(),
+    listPublicDistricts(),
   ])
 
   const floorPlanUrl = toCrmAbsoluteMediaUrl(crmOrigin, property.floorPlan)
@@ -131,6 +133,7 @@ export default async function ListingDetailPage({ params }: Props) {
         floorPlanUrl={floorPlanUrl}
         similarListings={similarListings}
         crmOrigin={crmOrigin}
+        searchOptions={{ propertyTypes: filterOptions.propertyTypes, districts }}
       />
     </>
   )

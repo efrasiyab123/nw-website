@@ -50,6 +50,8 @@ export type PublicPropertyDetail = Prisma.PropertyGetPayload<{ select: typeof pu
   virtualTourUrl: string | null
   /** Yakın yerlere uzaklıklar: [{ label: 'Okul', distance: '700 m' }] */
   nearby: { label: string; distance: string }[]
+  /** CRM'deki fotoğraf sırası (extra.imageUrls); yalnızca bu ilanın kendi fotoğrafları */
+  imageOrder: string[]
 }
 
 /** `extra` JSON'undan yalnızca kat planı ve özellik listeleri alınır; geri kalanı (iç notlar) dışarı çıkmaz. */
@@ -62,7 +64,7 @@ const EXTRA_FEATURE_GROUPS: [string, string][] = [
   ['featuresAccessibility', 'Engelli uygunluk'],
 ]
 
-function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | 'featureGroups' | 'virtualTourUrl' | 'nearby'> {
+function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | 'featureGroups' | 'virtualTourUrl' | 'nearby' | 'imageOrder'> {
   const e = extra && typeof extra === 'object' && !Array.isArray(extra) ? (extra as Record<string, unknown>) : {}
   const floorPlan = typeof e.floorPlan === 'string' && e.floorPlan.trim() ? e.floorPlan.trim() : null
   const featureGroups = EXTRA_FEATURE_GROUPS.map(([key, label]) => ({
@@ -82,7 +84,34 @@ function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | '
   const nearby = Object.entries(rawNearby)
     .filter(([label, d]) => label.trim() && typeof d === 'string' && d.trim())
     .map(([label, d]) => ({ label: label.trim().slice(0, 40), distance: String(d).trim().slice(0, 20) }))
-  return { floorPlan, featureGroups, virtualTourUrl, nearby }
+  const imageOrder = Array.isArray(e.imageUrls) ? e.imageUrls.filter((u): u is string => typeof u === 'string' && !!u.trim()) : []
+  return { floorPlan, featureGroups, virtualTourUrl, nearby, imageOrder }
+}
+
+const mediaTail = (ref: string | null | undefined) => (ref ? (ref.split('?')[0].split('/').pop() ?? '').trim() : '')
+
+/**
+ * İlan galerisi: kapak önce, ardından CRM'de dizilen sıra. Yalnızca ilanın kendi fotoğrafları
+ * (mainimage + images tablosu) kullanılır; başka ilana ait bir referans galeriye giremez.
+ */
+export function orderedGalleryRefs(p: Pick<PublicPropertyDetail, 'mainimage' | 'images' | 'imageOrder'>): string[] {
+  const own = new Map<string, string>()
+  for (const ref of [p.mainimage, ...p.images.map((i) => i.url)]) {
+    const key = mediaTail(ref)
+    if (key && ref && !own.has(key)) own.set(key, ref)
+  }
+  const ordered: string[] = []
+  const seen = new Set<string>()
+  const push = (ref: string | null | undefined) => {
+    const key = mediaTail(ref)
+    if (!key || seen.has(key) || !own.has(key)) return
+    seen.add(key)
+    ordered.push(own.get(key) as string)
+  }
+  push(p.mainimage)
+  p.imageOrder.forEach(push)
+  p.images.forEach((i) => push(i.url))
+  return ordered
 }
 
 export async function getPublicPropertyById(id: string): Promise<PublicPropertyDetail | null> {

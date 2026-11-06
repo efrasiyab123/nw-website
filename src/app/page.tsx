@@ -9,7 +9,6 @@ import { getCrmPublicOriginOrNull, toCrmAbsoluteMediaUrl } from '@/lib/crmMedia'
 import { dbErrorHint } from '@/lib/dbErrorHint'
 import { getHomePageData, getListingFilterOptions } from '@/lib/publicProperty'
 import { createPageMetadata } from '@/lib/seo'
-import { contactPhoneDisplay, contactPhoneTel, whatsappHref } from '@/lib/site'
 import { siteImages } from '@/lib/siteImages'
 
 export const dynamic = 'force-dynamic'
@@ -142,11 +141,11 @@ export default async function HomePage({ searchParams }: Props) {
       {/* What We Do? */}
       <section className="flat-section">
         <div className="container">
-          <div className="box-title text-center">
+          <div className="box-title text-center wow fadeInUp">
             <div className="text-subtitle text-primary">Hizmetlerimiz</div>
             <h3 className="mt-4 title">Size Nasıl Yardımcı Oluyoruz?</h3>
           </div>
-          <div className="tf-grid-layout md-col-3">
+          <div className="tf-grid-layout md-col-3 wow fadeInUp" data-wow-delay=".2s">
             {SERVICES.map((s) => (
               <div key={s.title} className="box-service">
                 <div className="image">
@@ -174,7 +173,7 @@ export default async function HomePage({ searchParams }: Props) {
             <img src={siteImages.officeStorefront} alt="New World Emlak ofisi" loading="lazy" />
           </div>
           <div className="content-right">
-            <div className="box-title">
+            <div className="box-title wow fadeInUp">
               <div className="text-subtitle text-primary">Neden Biz?</div>
               <h3 className="title mt-4">Neden New World Emlak</h3>
               <p className="desc text-variant-1">
@@ -182,7 +181,7 @@ export default async function HomePage({ searchParams }: Props) {
                 yürütüyoruz.
               </p>
             </div>
-            <div className="flat-service">
+            <div className="flat-service wow fadeInUp" data-wow-delay=".2s">
               {BENEFITS.map((b) => (
                 <div key={b.title} className="box-benefit hover-btn-view">
                   <div className="icon-box">
@@ -204,7 +203,7 @@ export default async function HomePage({ searchParams }: Props) {
         <section className="flat-section">
           <div className="container">
             <div className="box-title">
-              <div className="text-center">
+              <div className="text-center wow fadeInUp">
                 <div className="text-subtitle text-primary">Öne Çıkanlar</div>
                 <h3 className="title mt-4">Öne Çıkan Konut İlanları</h3>
               </div>
@@ -220,25 +219,6 @@ export default async function HomePage({ searchParams }: Props) {
         </section>
       ) : null}
 
-      {/* İletişim çağrısı */}
-      <section className="flat-section pt-0 nw-hl-cta">
-        <div className="container">
-          <div className="nw-hl-cta-box">
-            <div>
-              <h3 className="text-white mb-2">Aradığınız evi bulamadınız mı?</h3>
-              <p className="text-white mb-0 opacity-75">Bütçenizi ve beklentinizi söyleyin, portföyümüzde ve bölgede size uygun ilanları biz bulalım.</p>
-            </div>
-            <div className="d-flex flex-wrap gap-2">
-              <a href={`tel:${contactPhoneTel}`} className="tf-btn primary">
-                <span className="icon icon-phone2 me-1" /> {contactPhoneDisplay}
-              </a>
-              <a href={whatsappHref('Merhaba, aradığım kriterlerde bir ev arıyorum.')} className="tf-btn btn-line nw-hl-cta-wa" target="_blank" rel="noopener noreferrer">
-                WhatsApp&apos;tan yazın
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
     </>
   )
 }

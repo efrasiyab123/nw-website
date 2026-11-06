@@ -9,11 +9,11 @@ import "swiper/css/pagination";
 export default function LocationsSwiper({ locations }) {
   return (
     <section className="flat-location px-10">
-      <div className="box-title text-center">
+      <div className="box-title text-center wow fadeInUp">
         <div className="text-subtitle text-primary">Bölgeler</div>
         <h3 className="mt-4 title">İlçelere Göre İlanlar</h3>
       </div>
-      <div>
+      <div className="wow fadeInUp" data-wow-delay=".2s">
         <Swiper
           className="swiper tf-sw-location"
           spaceBetween={8}

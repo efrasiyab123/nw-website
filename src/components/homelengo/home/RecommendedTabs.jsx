@@ -12,11 +12,11 @@ export default function RecommendedTabs({ items, types }) {
   return (
     <section className="flat-section flat-recommended">
       <div className="container">
-        <div className="box-title text-center">
+        <div className="box-title text-center wow fadeInUp">
           <div className="text-subtitle text-primary">Güncel Portföy</div>
           <h3 className="mt-4 title">Sizin İçin Seçtiklerimiz</h3>
         </div>
-        <div className="flat-tab-recommended flat-animate-tab">
+        <div className="flat-tab-recommended flat-animate-tab wow fadeInUp" data-wow-delay=".2s">
           <ul className="nav-tab-recommended justify-content-md-center">
             {[["", "Tümü"], ...types.map((t) => [t, t])].map(([value, label]) => (
               <li key={value} onClick={() => setSelected(value)} className="nav-tab-item">
