@@ -9,6 +9,7 @@ import { countActiveFilters, parseListingFilters } from '@/lib/listingFilters'
 import { getListingFilterOptions, listPublicPropertiesPage } from '@/lib/publicProperty'
 import ListingsPagination from '@/components/ListingsPagination'
 import { contactPhoneDisplay, contactPhoneTel } from '@/lib/site'
+import { dbErrorHint } from '@/lib/dbErrorHint'
 
 import { createPageMetadata } from '@/lib/seo'
 
@@ -72,11 +73,14 @@ export default async function HomePage({ searchParams }: Props) {
             <CardTitle>Veritabanı</CardTitle>
             <CardText as="div" className="text-muted small">
               <p>{message}</p>
+              <p className="text-dark">{dbErrorHint(message)}</p>
               <p className="mb-0">
-                <strong>Hızlı düzeltme:</strong> <code>nw-website</code> klasöründe{' '}
-                <code>npm run sync:env</code> çalıştırın (nwcrm <code>.env</code> içindeki{' '}
-                <code>DATABASE_URL</code> ve <code>NEXTAUTH_URL</code> ile <code>.env.local</code> yazar). Ardından{' '}
-                <code>npm run dev</code> ile sunucuyu yeniden başlatın.
+                <strong>Yerelde:</strong> <code>nw-website</code> klasöründe <code>npm run sync:env</code> çalıştırın
+                (nwcrm <code>.env.local</code> / <code>.env</code> içindeki <code>DATABASE_URL</code> ile{' '}
+                <code>.env.local</code> yazar), ardından <code>npm run dev</code> ile yeniden başlatın.{' '}
+                <strong>Sunucuda:</strong>{' '}
+                <code>sh scripts/setup-server-env.sh /opt/nw-website/.env /etc/nwcrm/production.env</code> ve yeniden
+                deploy.
               </p>
             </CardText>
           </CardBody>

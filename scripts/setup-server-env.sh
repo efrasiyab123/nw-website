@@ -8,6 +8,7 @@ CRM_ENV="${2:-}"
 
 if [ -z "$CRM_ENV" ]; then
   for p in \
+    /etc/nwcrm/production.env \
     /var/jenkins_home/workspace/Nw-crm/.env \
     /var/jenkins_home/workspace/nwcrm/.env \
     ./nwcrm/.env \
@@ -34,6 +35,13 @@ if [ -z "$DB" ]; then
   echo "CRM_ENV icinde DATABASE_URL yok: $CRM_ENV"
   exit 1
 fi
+
+case "$DB" in
+  *@46.224.211.72:*)
+    echo "UYARI: $CRM_ENV eski veritabani sunucusunu (46.224.211.72) gosteriyor; yeni sunucu 10.10.10.44 (nwcrm_user)."
+    ;;
+esac
+echo "Kaynak: $CRM_ENV"
 
 mkdir -p "$(dirname "$TARGET")"
 umask 077

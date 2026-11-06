@@ -14,7 +14,7 @@ function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) {
     throw new Error(
-      'DATABASE_URL tanımlı değil. nw-website içinde `npm run sync:env` çalıştırın (nwcrm/.env ile .env.local oluşturur) veya .env.local dosyasını elle doldurun.',
+      'DATABASE_URL tanımlı değil. nw-website içinde `npm run sync:env` çalıştırın (nwcrm/.env.local veya .env ile .env.local oluşturur) veya .env.local dosyasını elle doldurun.',
     )
   }
   const pool = new Pool({

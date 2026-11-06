@@ -39,6 +39,7 @@ if [ -z "$DEPLOY_DB" ]; then
   for CANDIDATE in \
     /opt/nw-website/.env \
     /etc/nw-website/.env \
+    /etc/nwcrm/production.env \
     /var/jenkins_home/workspace/nwcrm/.env \
     /var/jenkins_home/workspace/Nw-crm/.env \
     .env
@@ -62,6 +63,13 @@ if [ -z "$DEPLOY_DB" ]; then
 fi
 
 echo "Deploy DB kaynagi: $ENV_SOURCE"
+case "$DEPLOY_DB" in
+  *@46.224.211.72:*)
+    echo "ERROR: $ENV_SOURCE eski veritabani sunucusunu (46.224.211.72) gosteriyor; bu sunucu artik yanit vermiyor."
+    echo "Duzeltmek icin: sudo sh scripts/setup-server-env.sh /opt/nw-website/.env /etc/nwcrm/production.env"
+    exit 1
+    ;;
+esac
 
 CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-}"
 if [ -z "$CRM_ORIGIN" ] && [ -n "${DEPLOY_ENV_FILE:-}" ]; then
