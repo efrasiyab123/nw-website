@@ -1,8 +1,9 @@
 "use client";
 import React from "react";
+import Preparing from "./Preparing";
 
 /** Şablon "Floor plans" akordeonu. CRM'deki kat planı görseli tek kat olarak gösterilir. */
-export default function FloorPlan({ image, rooms, bathrooms }) {
+export default function FloorPlan({ image, cover, rooms, bathrooms }) {
   const [open, setOpen] = React.useState(true);
   return (
     <>
@@ -36,12 +37,16 @@ export default function FloorPlan({ image, rooms, bathrooms }) {
           </div>
           <div className={`collapse ${open ? "show" : ""}`}>
             <div className="faq-body">
-              <div className="box-img">
-                <a href={image} target="_blank" rel="noopener noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img alt="Kat planı" src={image} width={1158} height={815} loading="lazy" />
-                </a>
-              </div>
+              {image ? (
+                <div className="box-img">
+                  <a href={image} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img alt="Kat planı" src={image} width={1158} height={815} loading="lazy" />
+                  </a>
+                </div>
+              ) : (
+                <Preparing cover={cover} label="Kat planı hazırlanıyor" />
+              )}
             </div>
           </div>
         </li>

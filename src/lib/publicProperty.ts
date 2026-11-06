@@ -46,6 +46,10 @@ export type PublicPropertyDetail = Prisma.PropertyGetPayload<{ select: typeof pu
   /** CRM `extra` içinden yalnızca web'e uygun alanlar (malik, not vb. asla gelmez). */
   floorPlan: string | null
   featureGroups: { label: string; values: string[] }[]
+  /** 360° / 3D sanal tur (yalnızca https) */
+  virtualTourUrl: string | null
+  /** Yakın yerlere uzaklıklar: [{ label: 'Okul', distance: '700 m' }] */
+  nearby: { label: string; distance: string }[]
 }
 
 /** `extra` JSON'undan yalnızca kat planı ve özellik listeleri alınır; geri kalanı (iç notlar) dışarı çıkmaz. */
@@ -58,14 +62,27 @@ const EXTRA_FEATURE_GROUPS: [string, string][] = [
   ['featuresAccessibility', 'Engelli uygunluk'],
 ]
 
-function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | 'featureGroups'> {
+function publicExtra(extra: unknown): Pick<PublicPropertyDetail, 'floorPlan' | 'featureGroups' | 'virtualTourUrl' | 'nearby'> {
   const e = extra && typeof extra === 'object' && !Array.isArray(extra) ? (extra as Record<string, unknown>) : {}
   const floorPlan = typeof e.floorPlan === 'string' && e.floorPlan.trim() ? e.floorPlan.trim() : null
   const featureGroups = EXTRA_FEATURE_GROUPS.map(([key, label]) => ({
     label,
     values: Array.isArray(e[key]) ? (e[key] as unknown[]).filter((v): v is string => typeof v === 'string' && !!v.trim()) : [],
   })).filter((g) => g.values.length)
-  return { floorPlan, featureGroups }
+  let virtualTourUrl: string | null = null
+  if (typeof e.virtualTourUrl === 'string') {
+    try {
+      const u = new URL(e.virtualTourUrl.trim())
+      if (u.protocol === 'https:') virtualTourUrl = u.toString()
+    } catch {
+      /* geçersiz bağlantı gösterilmez */
+    }
+  }
+  const rawNearby = e.nearbyDistances && typeof e.nearbyDistances === 'object' && !Array.isArray(e.nearbyDistances) ? (e.nearbyDistances as Record<string, unknown>) : {}
+  const nearby = Object.entries(rawNearby)
+    .filter(([label, d]) => label.trim() && typeof d === 'string' && d.trim())
+    .map(([label, d]) => ({ label: label.trim().slice(0, 40), distance: String(d).trim().slice(0, 20) }))
+  return { floorPlan, featureGroups, virtualTourUrl, nearby }
 }
 
 export async function getPublicPropertyById(id: string): Promise<PublicPropertyDetail | null> {

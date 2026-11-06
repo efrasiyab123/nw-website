@@ -1,5 +1,7 @@
 import ContactSeller from '@/components/homelengo/property-details/ContactSeller'
 import Description from '@/components/homelengo/property-details/Description'
+import Explore from '@/components/homelengo/property-details/Explore'
+import Nearby from '@/components/homelengo/property-details/Nearby'
 import Details from '@/components/homelengo/property-details/Details'
 import DetailsTitle1 from '@/components/homelengo/property-details/DetailsTitle1'
 import Features from '@/components/homelengo/property-details/Features'
@@ -54,6 +56,7 @@ export default function ListingDetailView({ property: p, imageUrls, promoVideoUr
   const askHref = whatsappHref(`Merhaba, "${p.title}" (İlan No: ${listingNo}) ilanının fiyatını öğrenmek istiyorum. ${listingUrl}`)
   const rooms = p.rooms || (p.bedrooms != null ? String(p.bedrooms) : null)
   const size = area(p.sqftNet) || area(p.sqftGross)
+  const cover = imageUrls[0] ?? null
   const showMap = p.latitude != null && p.longitude != null && Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
 
   const metas = [
@@ -121,11 +124,11 @@ export default function ListingDetailView({ property: p, imageUrls, promoVideoUr
                   <Overview items={overview} />
                 </div>
               ) : null}
-              {promoVideoUrl ? (
-                <div className="single-property-element single-property-video">
-                  <Video video={videoSource(promoVideoUrl)} cover={imageUrls[0]} title={p.title} />
-                </div>
-              ) : null}
+              {/* Şablon sırası: Video → Detaylar → Özellikler → Harita → Kat planı → 360° tur → Yakın yerler.
+                  Veri yoksa bölüm gizlenmez; kapak fotoğrafıyla "hazırlanıyor" gösterilir. */}
+              <div className="single-property-element single-property-video">
+                <Video video={promoVideoUrl ? videoSource(promoVideoUrl) : null} cover={cover} title={p.title} />
+              </div>
               <div className="single-property-element single-property-info">
                 <Details items={details} />
               </div>
@@ -134,16 +137,18 @@ export default function ListingDetailView({ property: p, imageUrls, promoVideoUr
                   <Features groups={featureGroups} />
                 </div>
               ) : null}
-              {showMap ? (
-                <div className="single-property-element single-property-map">
-                  <MapLocation lat={p.latitude} lng={p.longitude} location={location} />
-                </div>
-              ) : null}
-              {floorPlanUrl ? (
-                <div className="single-property-element single-property-floor">
-                  <FloorPlan image={floorPlanUrl} rooms={rooms} bathrooms={p.bathrooms} />
-                </div>
-              ) : null}
+              <div className="single-property-element single-property-map">
+                <MapLocation lat={showMap ? p.latitude : null} lng={showMap ? p.longitude : null} location={location} />
+              </div>
+              <div className="single-property-element single-property-floor">
+                <FloorPlan image={floorPlanUrl} cover={cover} rooms={rooms} bathrooms={p.bathrooms} />
+              </div>
+              <div className="single-property-element single-property-explore">
+                <Explore tourUrl={p.virtualTourUrl} cover={imageUrls[1] || cover} title={p.title} />
+              </div>
+              <div className="single-property-element single-property-nearby">
+                <Nearby items={p.nearby} />
+              </div>
             </div>
             <div className="col-xl-4 col-lg-5">
               <div className="single-sidebar fixed-sidebar">

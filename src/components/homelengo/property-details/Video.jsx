@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { Modal } from "react-bootstrap";
+import Preparing from "./Preparing";
 
 /**
  * Şablon video bölümü: kapak fotoğrafı + oynat butonu, tıklayınca açılır pencere.
@@ -8,7 +9,13 @@ import { Modal } from "react-bootstrap";
  */
 export default function Video({ video, cover, title }) {
   const [isOpen, setOpen] = useState(false);
-  if (!video) return null;
+  if (!video)
+    return (
+      <>
+        <h5 className="title fw-6">Tanıtım Videosu</h5>
+        <Preparing cover={cover} label="Tanıtım videosu hazırlanıyor" icon="icon-play" />
+      </>
+    );
   const play = (e) => {
     e.preventDefault();
     if (video.kind === "link") window.open(video.src, "_blank", "noopener");

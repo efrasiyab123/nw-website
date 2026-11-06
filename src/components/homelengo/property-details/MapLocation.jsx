@@ -2,7 +2,8 @@ import React from "react";
 
 /** Şablon harita bölümü: Google Maps gömülü harita (API anahtarı gerektirmez). */
 export default function MapLocation({ lat, lng, location }) {
-  const src = `https://maps.google.com/maps?q=${lat},${lng}&z=15&hl=tr&output=embed`;
+  const q = lat != null && lng != null ? `${lat},${lng}` : encodeURIComponent(`${location}, Türkiye`);
+  const src = `https://maps.google.com/maps?q=${q}&z=${lat != null ? 15 : 13}&hl=tr&output=embed`;
   return (
     <>
       <h5 className="title fw-6">Konum</h5>
