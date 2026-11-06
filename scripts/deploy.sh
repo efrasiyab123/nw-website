@@ -26,50 +26,58 @@ fi
 DEPLOY_DB=""
 ENV_SOURCE=""
 
-if [ -n "${DEPLOY_DATABASE_URL:-}" ]; then
-  DEPLOY_DB="$DEPLOY_DATABASE_URL"
-  ENV_SOURCE="DEPLOY_DATABASE_URL Jenkins env"
-elif [ -n "${DEPLOY_ENV_FILE:-}" ]; then
-  if DEPLOY_DB=$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE"); then
-    ENV_SOURCE="DATABASE_URL $DEPLOY_ENV_FILE"
+# Tasinmis (artik yanit vermeyen) veritabani sunuculari: bu adresleri gosteren kaynaklar atlanir.
+is_retired_db() {
+  case "$1" in
+    *@46.224.211.72:*|*@46.224.211.72/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Aday degeri kabul eder; bossa veya eski sunucuysa reddeder.
+try_db() {
+  _cand=$1
+  _src=$2
+  [ -n "$DEPLOY_DB" ] && return 0
+  [ -n "$_cand" ] || return 1
+  if is_retired_db "$_cand"; then
+    echo "Atlandi (eski veritabani sunucusu 46.224.211.72): $_src"
+    return 1
   fi
+  DEPLOY_DB=$_cand
+  ENV_SOURCE=$_src
+}
+
+# 1) Jenkins'te acikca verilen deger
+try_db "${DEPLOY_DATABASE_URL:-}" "DEPLOY_DATABASE_URL Jenkins env" || true
+if [ -n "${DEPLOY_ENV_FILE:-}" ]; then
+  try_db "$(read_env_var DATABASE_URL "$DEPLOY_ENV_FILE" 2>/dev/null || true)" "DATABASE_URL $DEPLOY_ENV_FILE" || true
 fi
 
+# 2) Calisan CRM konteyneri: site her zaman CRM ile ayni veritabanini kullanir.
 if [ -z "$DEPLOY_DB" ]; then
-  for CANDIDATE in \
-    /opt/nw-website/.env \
-    /etc/nw-website/.env \
-    /etc/nwcrm/production.env \
-    /var/jenkins_home/workspace/nwcrm/.env \
-    /var/jenkins_home/workspace/Nw-crm/.env \
-    .env
-  do
-    if [ -f "$CANDIDATE" ] && DEPLOY_DB=$(read_env_var DATABASE_URL "$CANDIDATE"); then
-      ENV_SOURCE="DATABASE_URL $CANDIDATE"
-      echo "Deploy DB dosyadan okundu: $CANDIDATE"
-      break
-    fi
-  done
+  CRM_CONTAINER_DB=$(docker inspect c_nwcrm --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+    | grep '^DATABASE_URL=' | tail -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//' || true)
+  try_db "$CRM_CONTAINER_DB" "DATABASE_URL c_nwcrm konteyneri" || true
 fi
 
+# 3) Sunucudaki dosyalar
+for CANDIDATE in   /opt/nw-website/.env   /etc/nw-website/.env   /etc/nwcrm/production.env   /var/jenkins_home/workspace/nwcrm/.env   /var/jenkins_home/workspace/Nw-crm/.env   .env
+do
+  [ -n "$DEPLOY_DB" ] && break
+  [ -f "$CANDIDATE" ] || continue
+  try_db "$(read_env_var DATABASE_URL "$CANDIDATE" 2>/dev/null || true)" "DATABASE_URL $CANDIDATE" || true
+done
+
 if [ -z "$DEPLOY_DB" ]; then
-  echo "ERROR: Uretim veritabani baglantisi bulunamadi."
-  echo "Sunucuda bir kez olusturun (nwcrm .env ile ayni DATABASE_URL):"
-  echo "  sudo mkdir -p /opt/nw-website"
-  echo "  sudo cp /path/to/nwcrm/.env /opt/nw-website/.env"
-  echo "  sudo chown jenkins:jenkins /opt/nw-website/.env"
-  echo "Alternatif: Jenkins DEPLOY_DATABASE_URL veya DEPLOY_ENV_FILE=/path/to/.env"
+  echo "ERROR: Gecerli uretim veritabani baglantisi bulunamadi."
+  echo "c_nwcrm konteyneri okunamadi ve dosyalarda yeni sunucu (10.10.10.44) adresi yok."
+  echo "Jenkins job ortamina DEPLOY_DATABASE_URL ekleyin (CRM ile ayni DATABASE_URL)."
   exit 1
 fi
 
 echo "Deploy DB kaynagi: $ENV_SOURCE"
-case "$DEPLOY_DB" in
-  *@46.224.211.72:*)
-    echo "ERROR: $ENV_SOURCE eski veritabani sunucusunu (46.224.211.72) gosteriyor; bu sunucu artik yanit vermiyor."
-    echo "Duzeltmek icin: sudo sh scripts/setup-server-env.sh /opt/nw-website/.env /etc/nwcrm/production.env"
-    exit 1
-    ;;
-esac
+echo "Deploy DB sunucusu: $(printf '%s' "$DEPLOY_DB" | sed -E 's#^[^@]*@##; s#/.*##')"
 
 CRM_ORIGIN="${CRM_PUBLIC_ORIGIN:-}"
 if [ -z "$CRM_ORIGIN" ] && [ -n "${DEPLOY_ENV_FILE:-}" ]; then
